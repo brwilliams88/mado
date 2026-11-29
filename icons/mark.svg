@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="166 166 692 692">
+  <defs>
+    <linearGradient id="ink" x1="0.2" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#30478C"/>
+      <stop offset="0.6" stop-color="#1B2858"/>
+      <stop offset="1" stop-color="#111A3B"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF9EA"/>
+      <stop offset="1" stop-color="#FCE6AE"/>
+    </linearGradient>
+    <linearGradient id="lamp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE29A"/>
+      <stop offset="1" stop-color="#F0A92E"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F9D27A"/>
+      <stop offset="1" stop-color="#D98F1F"/>
+    </linearGradient>
+    <radialGradient id="spill" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.55" stop-color="#F6B53A" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#F6B53A" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="round"><circle cx="512" cy="512" r="318"/></clipPath>
+  </defs>
+  
+  
+  <!-- marumado: a round window, its lattice splits the light into a phone, a tablet and a laptop -->
+  <circle cx="512" cy="512" r="346" fill="#0C1330"/>
+  <g clip-path="url(#round)">
+    <rect x="150" y="150" width="724" height="724" fill="#0C1330"/>
+    <rect x="236" y="180" width="196" height="664" rx="44" fill="url(#lamp)"/>
+    <rect x="458" y="180" width="380" height="372" rx="44" fill="url(#paper)"/>
+    <rect x="458" y="578" width="380" height="266" rx="44" fill="url(#paper)"/>
+    <!-- faint kumiko in the paper -->
+    <g stroke="#C8963A" stroke-opacity="0.18" stroke-width="5">
+      <path d="M552 180V552M648 180V552M744 180V552M458 304H838M458 428H838"/>
+      <path d="M552 578V844M648 578V844M744 578V844M458 666H838M458 756H838"/>
+      <path d="M334 180V844M236 382H432M236 512H432M236 642H432" stroke="#B9781A" stroke-opacity="0.22"/>
+    </g>
+    <rect x="306" y="330" width="66" height="20" rx="10" fill="#1B2858" opacity="0.9"/>
+  </g>
+  <circle cx="512" cy="512" r="332" fill="none" stroke="url(#ring)" stroke-width="26"/>
+</svg>

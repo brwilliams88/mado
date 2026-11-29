@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Measure this screen · Mado</title>
+<meta name="theme-color" content="#151D3E">
+<link rel="icon" href="icons/mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-full-180.png">
+<style>
+  :root { color-scheme: dark; font: 16px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  html, body { margin: 0; min-height: 100%; background: #0E1534; color: #ECEEF7; }
+  body { padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  header img { width: 34px; height: 34px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  .big { font-size: clamp(44px, 14vw, 88px); font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1; color: #FFE2A0; }
+  .big small { font-size: .4em; color: #A9B1D3; font-weight: 600; letter-spacing: 0; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 22px 0; font-variant-numeric: tabular-nums; }
+  dt { color: #A9B1D3; }
+  dd { margin: 0; font-weight: 600; }
+  pre { background: #141C3E; border: 1px solid #2A3A73; border-radius: 12px; padding: 12px; font-size: 12.5px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+  button { font: inherit; font-weight: 600; height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: #F2B035; color: #2B1E00; }
+  p { color: #A9B1D3; max-width: 52ch; }
+  #probe { position: fixed; inset: 0; pointer-events: none; visibility: hidden;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+</style>
+</head>
+<body>
+<div id="probe"></div>
+<header><img src="icons/mark.svg" alt=""><h1>Measure this screen</h1></header>
+<div class="big" id="size"></div>
+<dl id="facts"></dl>
+<p>Open this page on a real phone or tablet, in Safari or added to the Home Screen, then rotate it. Send the snippet below to Mado's device list to match the preview exactly.</p>
+<pre id="json"></pre>
+<button id="copy">Copy snippet</button>
+<script>
+  const $ = (s) => document.querySelector(s);
+  function measure() {
+    const cs = getComputedStyle($('#probe'));
+    const safe = { t: parseFloat(cs.paddingTop), r: parseFloat(cs.paddingRight), b: parseFloat(cs.paddingBottom), l: parseFloat(cs.paddingLeft) };
+    const w = innerWidth, h = innerHeight;
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const land = w > h;
+    $('#size').innerHTML = `${w} × ${h} <small>${land ? 'landscape' : 'portrait'}</small>`;
+    const facts = {
+      'Pixel ratio': `@${devicePixelRatio}x`,
+      'Screen': `${screen.width} × ${screen.height}`,
+      'Safe areas': `top ${safe.t}, right ${safe.r}, bottom ${safe.b}, left ${safe.l}`,
+      'Mode': standalone ? 'Home Screen app' : 'Browser tab (toolbars take space)',
+      'Pointer': matchMedia('(pointer: coarse)').matches ? 'Touch' : 'Mouse or trackpad',
+    };
+    $('#facts').innerHTML = Object.entries(facts).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    $('#json').textContent = JSON.stringify({ viewport: { w, h }, screen: { w: screen.width, h: screen.height }, dpr: devicePixelRatio, orientation: land ? 'l' : 'p', safe, standalone, ua: navigator.userAgent }, null, 2);
+  }
+  addEventListener('resize', measure);
+  addEventListener('orientationchange', () => setTimeout(measure, 300));
+  measure();
+  $('#copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('#json').textContent); $('#copy').textContent = 'Copied'; } catch { $('#copy').textContent = 'Select the text to copy'; }
+    setTimeout(() => { $('#copy').textContent = 'Copy snippet'; }, 1800);
+  });
+</script>
+</body>
+</html>

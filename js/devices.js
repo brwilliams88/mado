@@ -1,0 +1,112 @@
+// Device catalog. Sizes are CSS points in portrait (what the browser reports as the viewport
+// for a full-screen web app). ppi and dpr drive "Real size" zoom. Safe areas are in points.
+//
+// iPhone Duo values are worked out from Apple's pixel specs at @3x (inner 1878x2670 at 430 ppi,
+// cover 1398x2034 at 460 ppi). Check them on Aya's phone with measure.html and edit if they differ.
+
+export const DEVICES = {
+  iphone17pro: {
+    name: 'iPhone 17 Pro', short: '17 Pro', owner: 'Blair', kind: 'phone',
+    w: 402, h: 874, dpr: 3, ppi: 460, radius: 58, bezel: 11,
+    safe: { p: { t: 62, r: 0, b: 34, l: 0 }, l: { t: 20, r: 62, b: 20, l: 62 } },
+    island: true,
+  },
+  ipadmini: {
+    name: 'iPad mini', short: 'iPad mini', owner: 'Kai', kind: 'tablet',
+    w: 744, h: 1133, dpr: 2, ppi: 326, radius: 22, bezel: 20,
+    safe: { p: { t: 24, r: 0, b: 20, l: 0 }, l: { t: 24, r: 0, b: 20, l: 0 } },
+  },
+  duo: {
+    name: 'iPhone Duo', short: 'Duo', owner: 'Aya', kind: 'fold',
+    // The Duo is one device with two screens. Each Duo view shows the cover, the inner screen, or both.
+    screens: {
+      cover: { label: 'Folded', w: 466, h: 678, ppi: 460, radius: 50, bezel: 11, island: true,
+        safe: { p: { t: 59, r: 0, b: 34, l: 0 }, l: { t: 20, r: 59, b: 20, l: 59 } } },
+      inner: { label: 'Open', w: 626, h: 890, ppi: 430, radius: 34, bezel: 12, crease: true, defaultOrient: 'l',
+        safe: { p: { t: 24, r: 0, b: 20, l: 0 }, l: { t: 24, r: 0, b: 20, l: 0 } } },
+    },
+    dpr: 3, estimated: true,
+  },
+  mac: {
+    name: 'Mac', short: 'Mac', owner: 'Blair', kind: 'desktop',
+    w: 1280, h: 800, dpr: 2, ppi: 254, resizable: true, minW: 320, minH: 400,
+    presets: [
+      { label: 'Small window', w: 1024, h: 700 },
+      { label: 'MacBook Pro 14, half screen', w: 756, h: 860 },
+      { label: 'MacBook Pro 14, full', w: 1512, h: 860 },
+      { label: 'Studio Display, half', w: 1280, h: 1300 },
+      { label: 'Studio Display, full', w: 2560, h: 1300 },
+    ],
+  },
+  // Not on the shelf by default; reachable from "More".
+  iphone17promax: { name: 'iPhone 17 Pro Max', short: 'Pro Max', kind: 'phone', w: 440, h: 956, dpr: 3, ppi: 460, radius: 62, bezel: 11, island: true,
+    safe: { p: { t: 62, r: 0, b: 34, l: 0 }, l: { t: 20, r: 62, b: 20, l: 62 } } },
+  iphoneair: { name: 'iPhone Air', short: 'Air', kind: 'phone', w: 420, h: 912, dpr: 3, ppi: 460, radius: 60, bezel: 10, island: true,
+    safe: { p: { t: 68, r: 0, b: 34, l: 0 }, l: { t: 20, r: 68, b: 29, l: 68 } } },
+  iphone16e: { name: 'iPhone 16e', short: '16e', kind: 'phone', w: 390, h: 844, dpr: 3, ppi: 460, radius: 47, bezel: 12,
+    safe: { p: { t: 47, r: 0, b: 34, l: 0 }, l: { t: 0, r: 47, b: 21, l: 47 } } },
+  iphonese: { name: 'iPhone SE', short: 'SE', kind: 'phone', w: 375, h: 667, dpr: 2, ppi: 326, radius: 4, bezel: 14, homeButton: true,
+    safe: { p: { t: 20, r: 0, b: 0, l: 0 }, l: { t: 0, r: 0, b: 0, l: 0 } } },
+  ipadair11: { name: 'iPad Air 11"', short: 'Air 11', kind: 'tablet', w: 820, h: 1180, dpr: 2, ppi: 264, radius: 18, bezel: 20,
+    safe: { p: { t: 24, r: 0, b: 20, l: 0 }, l: { t: 24, r: 0, b: 20, l: 0 } } },
+  ipadpro13: { name: 'iPad Pro 13"', short: 'Pro 13', kind: 'tablet', w: 1032, h: 1376, dpr: 2, ppi: 264, radius: 18, bezel: 18,
+    safe: { p: { t: 24, r: 0, b: 20, l: 0 }, l: { t: 24, r: 0, b: 20, l: 0 } } },
+  pixel10: { name: 'Pixel 10', short: 'Pixel', kind: 'phone', w: 412, h: 924, dpr: 2.625, ppi: 422, radius: 44, bezel: 10, punch: true,
+    safe: { p: { t: 48, r: 0, b: 24, l: 0 }, l: { t: 0, r: 48, b: 24, l: 0 } } },
+  chromebook: { name: 'School Chromebook', short: 'Chromebook', kind: 'desktop', w: 1366, h: 650, dpr: 1, ppi: 135, resizable: true, minW: 320, minH: 400 },
+};
+
+export const SHELF = ['iphone17pro', 'ipadmini', 'duo', 'mac'];
+export const MORE = ['iphone17promax', 'iphoneair', 'iphone16e', 'iphonese', 'pixel10', 'ipadair11', 'ipadpro13', 'chromebook'];
+
+// Ready-made groups of views. "Family check" is the standard pass before shipping a UI change.
+export const SETS = [
+  { id: 'family', label: 'Family check', hint: 'Your phone, Kai\'s iPad both ways, Aya\'s Duo, the Mac',
+    views: [{ d: 'iphone17pro', o: 'p' }, { d: 'ipadmini', o: 'p' }, { d: 'ipadmini', o: 'l' }, { d: 'duo', fold: 'both' }, { d: 'mac', w: 1280, h: 800 }] },
+  { id: 'phones', label: 'Every phone', hint: 'Small to large, plus Android',
+    views: [{ d: 'iphonese', o: 'p' }, { d: 'iphone16e', o: 'p' }, { d: 'iphone17pro', o: 'p' }, { d: 'iphone17promax', o: 'p' }, { d: 'pixel10', o: 'p' }, { d: 'duo', fold: 'cover' }] },
+  { id: 'landscape', label: 'Sideways', hint: 'Everything in landscape',
+    views: [{ d: 'iphone17pro', o: 'l' }, { d: 'ipadmini', o: 'l' }, { d: 'duo', fold: 'inner', o: 'l' }] },
+  { id: 'classroom', label: 'Classroom', hint: 'What Kai\'s classmates might use',
+    views: [{ d: 'chromebook', w: 1366, h: 650 }, { d: 'ipadair11', o: 'l' }, { d: 'iphone16e', o: 'p' }] },
+];
+
+// Which screens a view shows. Only the Duo can show two.
+export function screensOf(view) {
+  const dev = DEVICES[view.d];
+  if (dev && dev.kind === 'fold') {
+    const f = view.fold || 'both';
+    return f === 'both' ? ['cover', 'inner'] : [f];
+  }
+  return [null];
+}
+
+// Size of one screen in its orientation. The Duo keeps a separate orientation per screen:
+// o for the cover (portrait by default), oi for the inner screen (landscape by default, like a book).
+export function screenOf(view, which = null) {
+  const dev = DEVICES[view.d];
+  if (!dev) return null;
+  if (dev.kind === 'fold') {
+    const w = which || (view.fold === 'cover' ? 'cover' : 'inner');
+    const s = dev.screens[w];
+    const o = w === 'inner' ? (view.oi || s.defaultOrient) : (view.o || 'p');
+    return withOrient({ ...s, dpr: dev.dpr, which: w }, o);
+  }
+  if (dev.resizable) {
+    return { w: view.w || dev.w, h: view.h || dev.h, dpr: dev.dpr, ppi: dev.ppi, radius: 0, bezel: 0, safe: { t: 0, r: 0, b: 0, l: 0 }, o: 'l' };
+  }
+  return withOrient(dev, view.o || 'p');
+}
+
+function withOrient(s, o) {
+  const land = o === 'l';
+  return {
+    ...s, o,
+    w: land ? s.h : s.w,
+    h: land ? s.w : s.h,
+    safe: (s.safe && s.safe[o]) || { t: 0, r: 0, b: 0, l: 0 },
+  };
+}
+
+// Points per inch on the device, used for "Real size" zoom.
+export function ptPerInch(s) { return s.ppi / s.dpr; }

@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "Mado",
+  "short_name": "Mado",
+  "description": "See your app on every screen at once: iPhone, iPad, iPhone Duo and Mac.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "background_color": "#0C1230",
+  "theme_color": "#151D3E",
+  "categories": ["developer", "productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-mac-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-mac-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-mac-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Family check", "url": "./#set=family", "icons": [{ "src": "icons/icon-mac-192.png", "sizes": "192x192" }] },
+    { "name": "Measure a real device", "url": "./measure.html" }
+  ]
+}
