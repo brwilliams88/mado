@@ -18,14 +18,16 @@ export const DEVICES = {
   },
   duo: {
     name: 'iPhone Duo', short: 'Duo', owner: 'Aya', kind: 'fold',
-    // The Duo is one device with two screens. Each Duo view shows the cover, the inner screen, or both.
+    // One device, two screens. Sizes match WebKit's published Safari 27.1 viewports for iPhone Duo:
+    // outer 382 wide in portrait and 594 in landscape (iOS keeps an 84-point column for system controls on the
+    // right that web pages can't draw into), inner 669 x 951. Verify on Aya's phone with measure.html.
     screens: {
-      cover: { label: 'Folded', w: 466, h: 678, ppi: 460, radius: 50, bezel: 11, island: true,
-        safe: { p: { t: 59, r: 0, b: 34, l: 0 }, l: { t: 20, r: 59, b: 20, l: 59 } } },
-      inner: { label: 'Open', w: 626, h: 890, ppi: 430, radius: 34, bezel: 12, crease: true, defaultOrient: 'l',
+      cover: { label: 'Folded', w: 466, h: 678, strip: 84, dpr: 3, ppi: 460, radius: 50, bezel: 11, island: true,
+        safe: { p: { t: 59, r: 0, b: 34, l: 0 }, l: { t: 20, r: 0, b: 20, l: 59 } } },
+      inner: { label: 'Open', w: 669, h: 951, dpr: 2.8, ppi: 430, radius: 34, bezel: 12, crease: true, defaultOrient: 'l',
         safe: { p: { t: 24, r: 0, b: 20, l: 0 }, l: { t: 24, r: 0, b: 20, l: 0 } } },
     },
-    dpr: 3, estimated: true,
+    dpr: 3,
   },
   mac: {
     name: 'Mac', short: 'Mac', owner: 'Blair', kind: 'desktop',
@@ -90,7 +92,7 @@ export function screenOf(view, which = null) {
     const w = which || (view.fold === 'cover' ? 'cover' : 'inner');
     const s = dev.screens[w];
     const o = w === 'inner' ? (view.oi || s.defaultOrient) : (view.o || 'p');
-    return withOrient({ ...s, dpr: dev.dpr, which: w }, o);
+    return withOrient({ ...s, dpr: s.dpr || dev.dpr, which: w }, o);
   }
   if (dev.resizable) {
     return { w: view.w || dev.w, h: view.h || dev.h, dpr: dev.dpr, ppi: dev.ppi, radius: 0, bezel: 0, safe: { t: 0, r: 0, b: 0, l: 0 }, o: 'l' };
@@ -100,9 +102,11 @@ export function screenOf(view, which = null) {
 
 function withOrient(s, o) {
   const land = o === 'l';
+  // A control strip (Duo outer screen) always sits on the right and comes out of the page's width.
+  const strip = s.strip || 0;
   return {
-    ...s, o,
-    w: land ? s.h : s.w,
+    ...s, o, strip,
+    w: (land ? s.h : s.w) - strip,
     h: land ? s.w : s.h,
     safe: (s.safe && s.safe[o]) || { t: 0, r: 0, b: 0, l: 0 },
   };

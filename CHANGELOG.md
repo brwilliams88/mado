@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.1 · 2026-11-29 · Real iPhone Duo sizes
+
+- iPhone Duo now uses WebKit's published Safari viewports: 382 × 678 folded and 951 × 669 open (was an estimate of 466 × 678 and 890 × 626).
+- The outer screen draws iOS's system-controls column on the right, which web pages can't use.
+- Per-screen pixel ratio for the Duo in the header.
+
 ## v0.2.0 · 2026-11-29 · Mirror
 
 - Mado extension for Chrome: brings Mado's agent into every screen from outside, so apps never change. The old one-line bridge for apps is gone.

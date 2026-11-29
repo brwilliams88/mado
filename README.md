@@ -59,7 +59,7 @@ The first time Mado (on github.io) loads something from `localhost`, Chrome asks
 
 ## Measure a real device
 
-Device sizes come from Apple's specs. The iPhone Duo numbers are worked out from its pixel counts, so check them: open `measure.html` on Aya's phone (More > Measure a real device), rotate it, and compare. Edit `js/devices.js` if anything differs.
+Device sizes come from Apple's specs. The iPhone Duo uses WebKit's published Safari viewports: 382 × 678 folded (iOS keeps an 84-point system-controls column on the right that pages can't draw into, drawn in Mado) and 951 × 669 open. Home Screen apps may differ slightly, so check on Aya's phone: open `measure.html` (More > Measure a real device), rotate it, and compare. Edit `js/devices.js` if anything differs.
 
 ## What a frame can't fake
 

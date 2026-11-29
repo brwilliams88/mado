@@ -9,7 +9,7 @@ import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathF
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 
 // The Mado extension announces itself before this module runs. Without it Mado is a viewer;
 // with it, every screen gets Mado's agent (Mirror, errors, phone identity) without the apps changing.
@@ -73,7 +73,8 @@ function geometry(view, which) {
     return { s, devW: s.w, devH: s.h + WIN_BAR, scrX: 0, scrY: WIN_BAR, r: 0, outerR: 10 };
   }
   const b = s.bezel ?? 12;
-  return { s, devW: s.w + 2 * b, devH: s.h + 2 * b, scrX: b, scrY: b, r: s.radius, outerR: s.radius + b };
+  const strip = s.strip || 0;
+  return { s, strip, devW: s.w + strip + 2 * b, devH: s.h + 2 * b, scrX: b, scrY: b, r: s.radius, outerR: s.radius + b };
 }
 
 function zoomFor(view, which, fitScale) {
@@ -271,7 +272,9 @@ function updateUnit(u, url) {
     Object.assign(slot.device.style, { width: `${g.devW}px`, height: `${g.devH}px`, transform: `scale(${sc})` });
     slot.device.style.setProperty('--s', String(sc));
     slot.device.style.setProperty('--outer-r', `${g.outerR}px`);
-    Object.assign(slot.screen.style, { left: `${g.scrX}px`, top: `${g.scrY}px`, width: `${g.s.w}px`, height: `${g.s.h}px` });
+    Object.assign(slot.screen.style, { left: `${g.scrX}px`, top: `${g.scrY}px`, width: `${g.s.w + (g.strip || 0)}px`, height: `${g.s.h}px` });
+    slot.iframe.style.width = g.strip ? `${g.s.w}px` : '';
+    slot.down.style.width = g.strip ? `${g.s.w}px` : '';
     slot.screen.style.setProperty('--r', `${g.r}px`);
     drawOverlay(slot, view, g);
     slot.label.textContent = whiches.length > 1 ? `${g.s.label}  ${g.s.w} × ${g.s.h}` : '';
@@ -312,6 +315,9 @@ function drawOverlay(slot, view, g) {
   const sa = s.safe;
   const land = s.o === 'l';
   const parts = [];
+  if (s.strip) {
+    parts.push(`<div class="ctl-strip" style="right:0;top:0;bottom:0;width:${s.strip}px"><i></i><i></i><i></i></div>`);
+  }
   if (sa.t) parts.push(`<div class="safe-shade" style="left:0;right:0;top:0;height:${sa.t}px"></div>`);
   if (sa.b) parts.push(`<div class="safe-shade" style="left:0;right:0;bottom:0;height:${sa.b}px"></div>`);
   if (sa.l) parts.push(`<div class="safe-shade" style="left:0;top:${sa.t}px;bottom:${sa.b}px;width:${sa.l}px"></div>`);
@@ -689,7 +695,8 @@ function renderReadout() {
     const whiches = screensOf(v);
     const sizes = whiches.map((w) => { const s = screenOf(v, w); return `${s.w} × ${s.h}`; }).join(' and ');
     const pct = Math.round((units.get('solo')?.slots[0]?.scale || lastFit) * 100);
-    r.innerHTML = `<b>${esc(dev.name)}</b>&ensp;${sizes}&ensp;@${dev.dpr}x&ensp;<span style="color:var(--text-3)">at ${pct}%</span>`;
+    const dprs = [...new Set(whiches.map((w) => screenOf(v, w).dpr || dev.dpr))].map((x) => `@${x}x`).join(' and ');
+    r.innerHTML = `<b>${esc(dev.name)}</b>&ensp;${sizes}&ensp;${dprs}&ensp;<span style="color:var(--text-3)">at ${pct}%</span>`;
   } else {
     r.innerHTML = `<b>${state.views.length} screens</b>${mirrorOn() ? '&ensp;<span style="color:var(--gold-soft)">Mirroring</span>' : ''}&ensp;<span style="color:var(--text-3)">${state.zoom === 'fit' ? `at ${Math.round(lastFit * 100)}%` : zoomLabel()}</span>`;
   }
