@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.2.0 · 2026-11-29 · Mirror
+
+- Mado extension for Chrome: brings Mado's agent into every screen from outside, so apps never change. The old one-line bridge for apps is gone.
+- Mirror: whichever screen you tap leads and the others follow tap for tap, typing included. Gold ring and "Leading" on the leader; T toggles Mirror.
+- Same random numbers on every screen, matched by where in the code they're used.
+- Followers wait until the button they need is on screen and ready, so taps during animations don't get lost; they replay in order, with real click counts.
+- Followers stay silent.
+- Out of step: a red ring and a Resync button when a screen ends up on another page or a tap can't land. Resync restarts every screen together.
+- Apps see an iPhone, iPad or Pixel instead of a Mac (Show > Phone and iPad identity).
+- Errors from each screen, and frame-blocked pages load inside Mado.
+- Fixes: fit now re-runs when captions change width; long status lines no longer push devices onto a new row.
+
 ## v0.1.0 · 2026-11-29 · First light
 
 - Device shelf with iPhone 17 Pro, iPad mini, iPhone Duo (folded, open or both) and a resizable Mac window, plus more devices under More.

@@ -73,6 +73,10 @@
   </div>
   <div class="devices" id="devices"></div>
   <div class="shelf-tools">
+    <button class="tool mirror-tool" id="mirror" aria-pressed="false" title="Mirror my taps across screens (T)">
+      <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="7" height="13" rx="1.6"/><rect x="14.5" y="5" width="7" height="13" rx="1.6"/><path d="M10.5 11.5h3M12.3 9.8l1.7 1.7-1.7 1.7"/></svg>
+      <span>Mirror</span>
+    </button>
     <button class="tool" id="rotate" title="Rotate (R)" aria-label="Rotate">
       <svg viewBox="0 0 24 24"><rect x="4" y="7" width="10" height="14" rx="2"/><path d="M14 3.5a7 7 0 0 1 6.5 6.5M20.5 10l-2-1.6M20.5 10l1.2-2.2"/></svg>
       <span>Rotate</span>
@@ -123,6 +127,7 @@
       <dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>iPhone 17 Pro, iPad mini, iPhone Duo, Mac</dd>
       <dt><kbd>M</kbd></dt><dd>Switch between One and Many</dd>
       <dt><kbd>R</kbd></dt><dd>Rotate</dd>
+      <dt><kbd>T</kbd></dt><dd>Mirror my taps on or off</dd>
       <dt><kbd>D</kbd></dt><dd>Duo: folded, open, or both</dd>
       <dt><kbd>F</kbd></dt><dd>Fit to the window</dd>
       <dt><kbd>0</kbd></dt><dd>100%</dd>
@@ -134,6 +139,22 @@
       <dt><kbd>?</kbd></dt><dd>This list</dd>
     </dl>
     <footer class="sheet-foot"><span></span><button class="btn primary" value="done">Done</button></footer>
+  </form>
+</dialog>
+
+<dialog id="ext-dialog" class="sheet narrow">
+  <form method="dialog" class="sheet-inner">
+    <header class="sheet-head">
+      <h2>Add the Mado extension</h2>
+      <p>It lets Mado mirror your taps, show errors and look like a real iPhone or iPad to your apps, without changing the apps. It only switches on inside Mado's screens.</p>
+    </header>
+    <ol class="steps">
+      <li><a class="btn primary" href="mado-extension.zip" download>Download the extension</a> and double-click the zip to unpack it.</li>
+      <li>Open <button type="button" class="linkish" id="ext-copy">chrome://extensions</button> and turn on <b>Developer mode</b> (top right).</li>
+      <li>Click <b>Load unpacked</b> and choose the unpacked <b>mado-extension</b> folder.</li>
+      <li>Come back here and reload Mado.</li>
+    </ol>
+    <footer class="sheet-foot"><span></span><button class="btn" value="done">Close</button></footer>
   </form>
 </dialog>
 

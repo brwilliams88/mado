@@ -60,7 +60,6 @@ function drawForm(focusSource) {
       <label class="field"><span>Version file to watch</span><input type="text" id="f-watch" value="${esc(a.watch)}" placeholder="sw.js or version.json">
         <small>When it changes on Live, every screen reloads.</small></label>
     </div>
-    <label class="check"><input type="checkbox" id="f-bridge" ${a.bridge ? 'checked' : ''}> This app loads mado-bridge.js (warn me if it doesn't answer)</label>
     <label class="field"><span>Note</span><textarea id="f-note" placeholder="Anything to remember about loading this app">${esc(a.note || '')}</textarea></label>
     <div class="edit-foot">
       <button type="button" class="btn danger" id="f-delete" ${state.apps.length < 2 ? 'disabled' : ''}>Remove ${esc(a.name)}</button>
@@ -75,7 +74,6 @@ function drawForm(focusSource) {
   bind('#f-bps', (t) => { a.breakpoints = t.value.split(/[^\d]+/).map(Number).filter((n) => n > 0); });
   bind('#f-watch', (t) => { a.watch = t.value.trim(); });
   bind('#f-note', (t) => { a.note = t.value; });
-  box.querySelector('#f-bridge').addEventListener('change', (e) => { a.bridge = e.target.checked; save(); changed(); });
   box.querySelector('#f-delete').addEventListener('click', () => {
     if (!confirm(`Remove ${a.name} from Mado?`)) return;
     state.apps = state.apps.filter((x) => x !== a);

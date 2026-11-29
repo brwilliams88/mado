@@ -23,26 +23,29 @@ Mado is a small tool that lives in the Mac Dock and loads any of my apps inside 
 
 ![iPhone Duo folded and open](docs/readme/duo.webp)
 
-## The bridge (optional, one line)
+## Mirror: one game, every screen
 
-Add this to an app and Mado can do more with it. It does nothing unless the page is inside Mado.
+With the [Mado extension](extension/) installed, turn on **Mirror** and play on any screen. The others follow tap for tap, so you QA one run of the app on every device at once. Your apps don't change at all: the extension brings Mado's agent into each screen from outside.
 
-```html
-<script src="https://brwilliams88.github.io/mado/mado-bridge.js" defer></script>
-```
+- **Whichever screen you touch leads.** Tap a different screen and it takes over; a gold ring shows the leader.
+- **Same random numbers everywhere.** Each screen gets the same seed, matched by where in the code the number is asked for, so a wide layout drawing extra sparkles can't change the questions. Kaimon deals the same wild Kaimon and the same card on every screen.
+- **Taps land on the same button**, not the same spot, so different layouts don't matter. A following screen waits until that button is on screen, uncovered and ready, then taps, in order.
+- **Followers are silent.** Only the leader plays sound.
+- **Out of step?** If a screen ends up on a different page, or a tap can't find its button, the screen gets a red ring and an **Out of step: Resync** button. Resync restarts every screen together at the leader's page with a fresh shared seed. Saved progress carries over; a half-finished question starts over.
 
-- **Screens follow each other.** Tap through on the phone and the iPad and Mac go to the same page.
-- **Scroll together** (switch it on under Show).
-- **Errors under each device.** JavaScript errors and `console.error` show as a red count under the screen that threw them.
-- **Safe areas inside the app.** Iframes can't fake `env(safe-area-inset-*)`, so the bridge sets CSS variables instead:
-  ```css
-  padding-top: max(env(safe-area-inset-top), var(--mado-safe-top, 0px));
-  ```
-- **Duo-specific layouts.** `<html data-mado-device="duo" data-mado-screen="inner" data-mado-orientation="landscape">`, plus a `mado:device` event, so a two-pane layout for the open Duo can be built and checked in Mado.
+Tested on Kaimon Multiply: a full practice round, answering from the iPad, the Duo and the phone in turn, stayed in step on all three screens through to "Amazing round."
+
+The extension also:
+- **Makes phones and iPads look real to the app.** Apps see an iPhone, iPad or Pixel user agent and touch points, so device-specific screens (like Kaimon's "Put Kaimon on your iPhone" card) show up as they would on the device.
+- **Shows errors under each device.** JavaScript errors and `console.error` show as a red count under the screen that threw them.
+- **Lets frame-blocked pages load** inside Mado's screens.
+- **Gives the app device details**, if you ever want them: `--mado-safe-top` and friends as CSS variables (iframes can't fake `env(safe-area-inset-*)`), and `data-mado-device`, `data-mado-screen` and `data-mado-orientation` on `<html>`. Nothing needs them.
+
+Without the extension Mado is still a full viewer; the Mirror button walks you through installing it.
 
 ## Keyboard
 
-`1`–`4` devices · `M` One or Many · `R` rotate · `D` Duo folded, open or both · `F` fit · `0` 100% · `S` safe areas · `⌘R` reload every screen · `⌘L` address · `⌘K` switch app · `⌥`-click to add a second copy of a device · `?` all shortcuts
+`1`–`4` devices · `M` One or Many · `T` Mirror on or off · `R` rotate · `D` Duo folded, open or both · `F` fit · `0` 100% · `S` safe areas · `⌘R` reload every screen · `⌘L` address · `⌘K` switch app · `⌥`-click to add a second copy of a device · `?` all shortcuts
 
 ## Install it in the Dock
 
@@ -60,9 +63,9 @@ Device sizes come from Apple's specs. The iPhone Duo numbers are worked out from
 
 ## What a frame can't fake
 
-A preview frame is the same browser as the Mac, so a few things stay desktop-like: the user agent, touch events and hover. An app that checks the user agent (like Kaimon's "install on your computer" card) still sees a Mac. Layout, media queries, orientation and the bridge features all match the device. For the rest, test on the real phone; the v0.2 helper on the [roadmap](docs/ARCHITECTURE.md#roadmap) closes most of the gap.
+A preview frame is the same browser as the Mac. With the extension, apps see a phone or iPad user agent and touch points, but CSS `hover` and `pointer` media queries still report a mouse, and taps arrive as pointer and mouse events rather than touch events. Layout, media queries for size and orientation, and everything Mirror does match the device. For the rest, test on the real phone.
 
-Sites that send `X-Frame-Options` or `frame-ancestors` can't load in a frame at all. Pop out works for those.
+Without the extension, sites that send `X-Frame-Options` or `frame-ancestors` can't load in a frame; Pop out opens them at the right size instead. Each screen's storage is shared with the other screens but kept apart from your normal browsing, so progress and sign-ins inside Mado are separate from the real app.
 
 ## How it's built
 
@@ -71,12 +74,12 @@ A static web app with no build step: HTML, CSS and plain JavaScript modules, ins
 ```
 index.html          the app
 css/app.css         all styles
-js/app.js           stage, shelf, menus, bridge host, deploy watcher
+js/app.js           stage, shelf, menus, Mirror host, deploy watcher
 js/devices.js       device catalog and sets (edit sizes here)
 js/apps.js          the starting app list
 js/state.js         saved state and shareable links
 js/editor.js        the Apps sheet
-mado-bridge.js      the optional one-line add-on for apps
+extension/          the Mado Chrome extension (agent.js, frame rule, manifest)
 measure.html        reads a real device's size and safe areas
 brand/              icon source (SVG)
 ```

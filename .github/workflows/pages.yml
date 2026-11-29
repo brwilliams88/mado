@@ -18,6 +18,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Package the extension
+        run: cd extension && zip -qr ../mado-extension.zip . -x '*.DS_Store'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -36,4 +38,5 @@ jobs:
           v="v$(cat VERSION)"
           if gh release view "$v" >/dev/null 2>&1; then echo "$v already released"; exit 0; fi
           notes=$(awk -v v="$v" '$0 ~ "^## "v" " {f=1; next} /^## v/ {f=0} f' CHANGELOG.md)
-          gh release create "$v" --title "$v" --notes "$notes" --target main
+          (cd extension && zip -qr ../mado-extension.zip .)
+          gh release create "$v" mado-extension.zip --title "$v" --notes "$notes" --target main

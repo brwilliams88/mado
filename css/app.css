@@ -212,7 +212,7 @@ body:not(.show-status) .status { display: none; }
 .caption .seg { height: 24px; }
 .caption .seg button { padding: 0 8px; font-size: 11.5px; }
 .err-badge { background: rgba(240, 100, 92, .16) !important; color: #FFB2AD !important; font-weight: 600; font-size: 11.5px; cursor: pointer; }
-.status-line { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; min-height: 15px; margin-top: -6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-line { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; min-height: 15px; margin-top: -6px; width: 0; min-width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status-line .warn { color: #FFC98A; }
 .screen-label { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); text-align: center; font-size: 11.5px; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
@@ -259,6 +259,20 @@ body:not(.show-status) .status { display: none; }
 .tool svg .fill { fill: currentColor; stroke: none; }
 
 @media (max-width: 760px) { .shelf-tools .tool span { display: none; } .tool { width: 40px; } }
+
+/* Mirror */
+.mirror-tool.on { color: var(--gold-soft); background: rgba(242, 176, 53, .12); }
+.mirror-tool.on svg { stroke: var(--gold); }
+.mirror-tool.needs-ext { opacity: .6; }
+.device.leading { box-shadow: inset 0 0 0 1.5px var(--bezel-edge), 0 0 0 calc(3px / var(--s, 1)) var(--gold), 0 0 calc(40px / var(--s, 1)) rgba(242, 176, 53, .35), 0 30px 60px -20px rgba(0, 0, 0, .55); }
+.device.drifted { box-shadow: inset 0 0 0 1.5px var(--bezel-edge), 0 0 0 calc(3px / var(--s, 1)) var(--beni), 0 30px 60px -20px rgba(0, 0, 0, .55); }
+.caption .role-chip { color: var(--gold-soft); background: rgba(242, 176, 53, .14); font-weight: 600; font-size: 11.5px; }
+.caption .drift-chip { color: #FFC2BE; background: rgba(240, 100, 92, .18); font-weight: 600; font-size: 11.5px; cursor: pointer; }
+.caption .drift-chip:hover { background: rgba(240, 100, 92, .3); }
+.steps { margin: 0; padding: 4px 24px 18px 44px; display: grid; gap: 12px; color: var(--text-2); }
+.steps b { color: var(--text); }
+.steps .btn { margin-right: 6px; }
+.linkish { border: 0; background: none; padding: 0; color: var(--gold-soft); text-decoration: underline; font: inherit; }
 
 /* ---------- Menus, sheets, toast ---------- */
 

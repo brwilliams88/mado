@@ -20,7 +20,9 @@ const DEFAULTS = {
   display: 'mbp14',    // which Mac screen "Real size" assumes
   safe: true,          // shade safe areas and draw the Dynamic Island
   statusBar: true,
-  follow: true,        // with the bridge: when one frame navigates, the others follow
+  mirror: true,        // with the extension: one screen leads and the others replay its taps
+  identity: true,      // with the extension: apps in phone and iPad screens see an iPhone or iPad user agent
+  follow: true,        // with the extension and Mirror off: when one screen navigates, the others follow
   scrollSync: false,
   stage: 'dusk',       // stage background: 'dusk' | 'day' | 'grid'
   watch: true,

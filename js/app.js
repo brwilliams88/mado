@@ -9,7 +9,15 @@ import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathF
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
+
+// The Mado extension announces itself before this module runs. Without it Mado is a viewer;
+// with it, every screen gets Mado's agent (Mirror, errors, phone identity) without the apps changing.
+const EXT = window.__madoExtension || null;
+let seed = newSeed();
+let leader = null;           // the slot whose taps the others follow
+function newSeed() { return (Math.random() * 2 ** 31) >>> 0 || 7; }
+const OS = { phone: 'ios', fold: 'ios', tablet: 'ipados' };
 
 const $ = (s, r = document) => r.querySelector(s);
 const h = (tag, attrs = {}, ...kids) => {
@@ -143,6 +151,9 @@ function render({ animate = true } = {}) {
     $('#empty-body').textContent = app.note || 'Add a Live, Preview or Local address for this app, or paste any URL into the address field.';
   }
   renderChrome();
+  if (leader && !allSlots().some(({ s: sl }) => sl === leader)) leader = null;
+  if (render.mirrorWas !== mirrorOn()) { render.mirrorWas = mirrorOn(); broadcastMirror(); }
+  for (const [, u] of units) paintRole(u);
   // Second pass once captions exist and can be measured.
   if (url && state.zoom === 'fit' && !frozenScale && !render.again) {
     const fit2 = computeFit();
@@ -202,9 +213,34 @@ function loadSlot(slot, url, u) {
   slot.loading = true;
   slot.loadMs = null;
   slot.t0 = performance.now();
+  slot.drift = false;
+  slot.misses = 0;
+  slot.matched = false;
+  slot.iframe.name = frameName(slot, u.view);
   slot.iframe.src = url;
   renderStatus(u);
 }
+
+// The agent reads its starting config from the frame's name: device, shared seed, mirror on or off.
+function frameName(slot, view) {
+  const dev = DEVICES[view.d];
+  const s = screenOf(view, slot.which);
+  return 'mado:' + JSON.stringify({
+    id: view.d, os: view.d === 'pixel10' ? 'android' : OS[dev.kind] || '', ua: state.identity,
+    s: seed, m: mirrorOn(),
+    dev: deviceInfo(view, slot),
+  });
+}
+
+function deviceInfo(view, slot) {
+  const dev = DEVICES[view.d];
+  const s = screenOf(view, slot.which);
+  return { id: view.d, name: dev.name, kind: dev.kind, screen: slot.which || null, w: s.w, h: s.h, dpr: s.dpr || dev.dpr, orientation: s.o === 'l' ? 'landscape' : 'portrait', safe: s.safe || { t: 0, r: 0, b: 0, l: 0 } };
+}
+
+// Mirror needs the extension and more than one screen.
+function mirrorOn() { return !!EXT && state.mirror && state.mode === 'many' && totalSlots() > 1; }
+function totalSlots() { return state.mode === 'one' ? 1 : state.views.reduce((a, v) => a + screensOf(v).length, 0); }
 
 function updateUnit(u, url) {
   const view = u.view;
@@ -233,6 +269,7 @@ function updateUnit(u, url) {
     slot.el.style.width = `${g.devW * sc}px`;
     slot.el.style.height = `${g.devH * sc}px`;
     Object.assign(slot.device.style, { width: `${g.devW}px`, height: `${g.devH}px`, transform: `scale(${sc})` });
+    slot.device.style.setProperty('--s', String(sc));
     slot.device.style.setProperty('--outer-r', `${g.outerR}px`);
     Object.assign(slot.screen.style, { left: `${g.scrX}px`, top: `${g.scrY}px`, width: `${g.s.w}px`, height: `${g.s.h}px` });
     slot.screen.style.setProperty('--r', `${g.r}px`);
@@ -390,6 +427,10 @@ function renderCaption(u) {
   if (dev.owner) c.append(h('span', { class: 'owner' }, `${dev.owner}'s`));
   if (whiches.length === 1) c.append(h('span', { class: 'sub' }, `${s.w} × ${s.h}`));
 
+  if (mirrorOn()) {
+    if (u.slots.includes(leader)) c.append(h('span', { class: 'chip role-chip', title: 'Your taps here play on every screen' }, 'Leading'));
+    else if (u.slots.some((sl) => sl.drift)) c.append(h('button', { class: 'chip drift-chip', title: `This screen no longer matches the leader. Restart every screen together.${u.slots.find((x) => x.lastMiss)?.lastMiss ? `\n(${u.slots.find((x) => x.lastMiss).lastMiss})` : ''}`, onclick: resync }, 'Out of step: Resync'));
+  }
   const errs = u.slots.reduce((a, sl) => a + sl.errors.length, 0);
   if (errs) c.append(h('button', { class: 'chip err-badge', title: 'Show errors from this screen', onclick: (e) => errorMenu(u, e.currentTarget) }, `${errs} error${errs > 1 ? 's' : ''}`));
 
@@ -421,8 +462,8 @@ function renderStatus(u) {
   else if (routed) text = shortPath(routed.url);
   if (!loading && ms.length) text += `${text ? '   ' : ''}${Math.max(...ms)} ms`;
   const app = currentApp();
-  if (!loading && app.bridge && !sl.some((s) => s.bridged)) {
-    u.status.innerHTML = `${esc(text)}   <span class="warn">No bridge reply. The page may be blocking frames, or mado-bridge.js isn't loaded.</span>`;
+  if (!loading && EXT && !sl.some((s) => s.bridged) && sl.every((s) => s.loadMs != null && performance.now() - s.t0 > 4000)) {
+    u.status.innerHTML = `${esc(text)}   <span class="warn">Mado's agent didn't start in this screen.</span>`;
     return;
   }
   u.status.textContent = text;
@@ -513,11 +554,9 @@ function applySet(set_) {
 }
 
 export function reloadAll() {
-  for (const [, u] of units) for (const slot of u.slots) {
-    if (slot.bridged) { post(slot, { type: 'reload' }); slot.t0 = performance.now(); slot.loading = true; slot.errors = []; renderStatus(u); }
-    else loadSlot(slot, slot.src, u);
-  }
-  for (const [, u] of units) renderCaption(u);
+  seed = newSeed();
+  for (const [, u] of units) for (const slot of u.slots) loadSlot(slot, slot.bridged && slot.url ? slot.url : slot.src, u);
+  for (const [, u] of units) { paintRole(u); renderCaption(u); }
 }
 
 function popOut(view) {
@@ -628,6 +667,11 @@ function renderChrome() {
   }, h('span', { class: 'sil', html: '<svg viewBox="0 0 24 34"><circle class="feat" cx="5" cy="24" r="2"/><circle class="feat" cx="12" cy="24" r="2"/><circle class="feat" cx="19" cy="24" r="2"/></svg>' }),
   h('span', { class: 'lbl' }, soloExtra ? DEVICES[soloD].short : 'More')));
 
+  const mb = $('#mirror');
+  mb.classList.toggle('on', !!EXT && state.mirror);
+  mb.classList.toggle('needs-ext', !EXT);
+  mb.setAttribute('aria-pressed', String(!!EXT && state.mirror));
+  mb.title = !EXT ? 'Mirror needs the Mado extension' : state.mirror ? 'Mirror is on: one screen leads, the rest follow (T)' : 'Mirror my taps across screens (T)';
   $('#zoom-label').textContent = zoomLabel();
   document.body.classList.toggle('show-safe', state.safe);
   document.body.classList.toggle('show-status', state.statusBar);
@@ -647,7 +691,7 @@ function renderReadout() {
     const pct = Math.round((units.get('solo')?.slots[0]?.scale || lastFit) * 100);
     r.innerHTML = `<b>${esc(dev.name)}</b>&ensp;${sizes}&ensp;@${dev.dpr}x&ensp;<span style="color:var(--text-3)">at ${pct}%</span>`;
   } else {
-    r.innerHTML = `<b>${state.views.length} screens</b>&ensp;<span style="color:var(--text-3)">${state.zoom === 'fit' ? `at ${Math.round(lastFit * 100)}%` : zoomLabel()}</span>`;
+    r.innerHTML = `<b>${state.views.length} screens</b>${mirrorOn() ? '&ensp;<span style="color:var(--gold-soft)">Mirroring</span>' : ''}&ensp;<span style="color:var(--text-3)">${state.zoom === 'fit' ? `at ${Math.round(lastFit * 100)}%` : zoomLabel()}</span>`;
   }
 }
 
@@ -732,6 +776,17 @@ function zoomMenu(anchor) {
 
 function setZoom(z) { set({ zoom: z }); render(); }
 
+function toggleMirror() {
+  if (!EXT) { showExtensionSheet(); return; }
+  set({ mirror: !state.mirror });
+  if (state.mirror && state.mode === 'one') setMode('many');
+  broadcastMirror();
+  renderChrome();
+  toast(state.mirror ? (mirrorOn() ? 'Mirror on. Tap any screen to lead.' : 'Mirror on. Add another device to use it.') : 'Mirror off');
+}
+
+function showExtensionSheet() { $('#ext-dialog').showModal(); }
+
 function setsMenu(anchor) {
   const items = [{ head: 'Device sets' }];
   SETS.forEach((s) => items.push({ label: s.label, desc: s.hint, run: () => applySet(s) }));
@@ -767,9 +822,13 @@ function viewMenu(anchor) {
     { label: 'Dusk', on: state.stage === 'dusk', run: () => { set({ stage: 'dusk' }); render(); } },
     { label: 'Daylight', desc: 'For checking dark apps', on: state.stage === 'day', run: () => { set({ stage: 'day' }); render(); } },
     { label: 'Checker', on: state.stage === 'grid', run: () => { set({ stage: 'grid' }); render(); } },
-    '-', { head: 'With mado-bridge.js in the app' },
-    { label: 'Screens follow each other', desc: 'Navigate on one, the rest go too', on: state.follow, run: () => set({ follow: !state.follow }) },
-    { label: 'Scroll together', on: state.scrollSync, run: () => set({ scrollSync: !state.scrollSync }) },
+    '-', { head: EXT ? `Mado extension ${EXT}` : 'Needs the Mado extension' },
+    ...(EXT ? [
+      { label: 'Mirror my taps', desc: 'One screen leads, the rest follow', hint: 'T', on: state.mirror, run: toggleMirror },
+      { label: 'Phone and iPad identity', desc: 'Apps see an iPhone or iPad, not a Mac. Applies on reload.', on: state.identity, run: () => { set({ identity: !state.identity }); reloadAll(); } },
+      { label: 'Screens follow each other', desc: 'When Mirror is off: navigate on one, the rest go too', on: state.follow, run: () => set({ follow: !state.follow }) },
+      { label: 'Scroll together', desc: 'When Mirror is off', on: state.scrollSync, run: () => set({ scrollSync: !state.scrollSync }) },
+    ] : [{ label: 'Install the Mado extension', desc: 'Mirror, errors and phone identity, with no changes to your apps', run: showExtensionSheet }]),
     '-',
     { label: 'Reload when a new version ships', desc: 'Checks the live app every 30 seconds', on: state.watch, run: () => set({ watch: !state.watch }) },
     { label: 'Keyboard shortcuts', hint: '?', run: () => $('#keys-dialog').showModal() },
@@ -803,7 +862,7 @@ function errorMenu(u, anchor) {
   ], { align: 'center', above: true });
 }
 
-// ---------- Bridge host: talks to apps that include mado-bridge.js ----------
+// ---------- Agent host: talks to Mado's agent inside each screen (needs the Mado extension) ----------
 
 function allSlots() { return [...units.values()].flatMap((u) => u.slots.map((s) => ({ u, s }))); }
 
@@ -813,10 +872,72 @@ function post(slot, msg) {
 
 function sendDevice(slot, view) {
   if (!slot.bridged || !view) return;
-  const dev = DEVICES[view.d];
-  const s = screenOf(view, slot.which);
-  post(slot, { type: 'device', device: { id: view.d, name: dev.name, kind: dev.kind, screen: slot.which || null, w: s.w, h: s.h, dpr: s.dpr || dev.dpr, orientation: s.o === 'l' ? 'landscape' : 'portrait', safe: s.safe || { t: 0, r: 0, b: 0, l: 0 } } });
+  post(slot, { type: 'device', device: deviceInfo(view, slot) });
 }
+
+function setLeader(slot) {
+  leader = slot;
+  for (const { s } of allSlots()) {
+    if (!s.bridged) continue;
+    post(s, { type: 'role', role: !mirrorOn() ? 'idle' : s === slot ? 'leader' : 'follower' });
+  }
+  for (const [, u] of units) { paintRole(u); renderCaption(u); }
+  refit();
+}
+
+// Captions change width (Leading, Out of step, errors): re-run the fit on the next frame.
+let refitRaf = 0;
+function refit() { cancelAnimationFrame(refitRaf); refitRaf = requestAnimationFrame(() => { if (!frozenScale) render({ animate: false }); }); }
+
+function paintRole(u) {
+  for (const sl of u.slots) {
+    sl.device.classList.toggle('leading', mirrorOn() && sl === leader);
+    sl.device.classList.toggle('drifted', mirrorOn() && !!sl.drift);
+  }
+}
+
+function broadcastMirror() {
+  for (const { s } of allSlots()) if (s.bridged) post(s, { type: 'mirror', on: mirrorOn() });
+  if (!mirrorOn()) setLeader(null);
+  else setLeader(leader && allSlots().some(({ s }) => s === leader) ? leader : null);
+}
+
+// Restart every screen at the leader's current page with one new shared seed. Saved progress carries
+// over (the screens share storage); whatever was half-done on screen starts over, identically everywhere.
+function resync() {
+  const at = leader?.url || currentUrl();
+  seed = newSeed();
+  for (const [, u] of units) for (const sl of u.slots) loadSlot(sl, at, u);
+  for (const [, u] of units) { paintRole(u); renderCaption(u); }
+  toast('Every screen restarted together');
+}
+
+// Every 1.5 seconds compare what each follower says against the leader. Three misses in a row = out of step.
+let fpTick = 0;
+setInterval(() => {
+  if (!mirrorOn() || !leader || !leader.bridged || document.hidden) return;
+  const id = ++fpTick;
+  for (const { s } of allSlots()) if (s.bridged) { s.fpId = id; post(s, { type: 'fingerprint', id }); }
+  setTimeout(() => {
+    if (id !== fpTick || !leader?.fp || leader.fpGot !== id) return;
+    for (const [, u] of units) {
+      let changed = false;
+      for (const sl of u.slots) {
+        if (sl === leader || !sl.bridged || sl.loading || sl.fpGot !== id) continue;
+        // Compare where each screen is (page and route), not every word: responsive layouts legitimately
+        // render different text. In-page slips show up as replayed taps that can't land ('missed').
+        const same = sl.fp.split('|')[0] === leader.fp.split('|')[0];
+        if (same) sl.matched = true;
+        sl.misses = same ? 0 : (sl.misses || 0) + 1;
+        // Screens can differ on purpose ("your iPhone" vs "your iPad"), so only a screen that has matched
+        // the leader since it loaded can be called out of step.
+        const drift = sl.matched && sl.misses >= 3;
+        if (drift !== !!sl.drift) { sl.drift = drift; changed = true; }
+      }
+      if (changed) { paintRole(u); renderCaption(u); refit(); }
+    }
+  }, 400);
+}, 1500);
 
 let syncUrl = '';
 let muteScrollUntil = 0;
@@ -829,6 +950,8 @@ window.addEventListener('message', (e) => {
   switch (d.type) {
     case 'ready':
       s.bridged = true;
+      post(s, { type: 'mirror', on: mirrorOn() });
+      post(s, { type: 'role', role: !mirrorOn() ? 'idle' : s === leader ? 'leader' : 'follower' });
       s.url = d.url || s.url;
       s.title = d.title || '';
       if (s.loading) { s.loading = false; s.loadMs ??= Math.round(performance.now() - s.t0); }
@@ -840,9 +963,10 @@ window.addEventListener('message', (e) => {
       s.url = d.url;
       s.title = d.title || s.title;
       renderStatus(u);
-      if (state.follow && d.url && d.url !== syncUrl) {
+      if ((state.follow || mirrorOn()) && d.url && d.url !== syncUrl && (!mirrorOn() || s === leader)) {
         syncUrl = d.url;
-        for (const o of allSlots()) if (o.s !== s && o.s.bridged && o.s.url !== d.url) post(o.s, { type: 'navigate', url: d.url });
+        // In Mirror the followers get there through the same taps; without it, send them.
+        if (!mirrorOn()) for (const o of allSlots()) if (o.s !== s && o.s.bridged && o.s.url !== d.url) post(o.s, { type: 'navigate', url: d.url });
         const app = currentApp();
         const base = app.sources[currentSource()];
         if (state.adhoc) {
@@ -859,8 +983,24 @@ window.addEventListener('message', (e) => {
         }
       }
       break;
+    case 'lead':
+      if (mirrorOn()) setLeader(s);
+      break;
+    case 'input':
+      if (!mirrorOn() || s !== leader) break;
+      for (const o of allSlots()) if (o.s !== s && o.s.bridged && !o.s.loading) post(o.s, { type: 'replay', ev: d.ev });
+      break;
+    case 'missed':
+      if (!mirrorOn()) break;
+      s.misses = 3; s.matched = true; s.lastMiss = `${d.kind}: ${d.text || ''}`;
+      if (!s.drift) { s.drift = true; paintRole(u); renderCaption(u); refit(); }
+      break;
+    case 'fingerprint':
+      if (d.id === s.fpId) { s.fp = d.fp; s.fpGot = d.id; }
+      break;
     case 'scroll':
-      if (!state.scrollSync || performance.now() < muteScrollUntil) break;
+      if (mirrorOn() ? !d.leader || s !== leader : !state.scrollSync) break;
+      if (performance.now() < muteScrollUntil) break;
       muteScrollUntil = performance.now() + 120;
       for (const o of allSlots()) if (o.s !== s && o.s.bridged) post(o.s, { type: 'scroll', x: d.x, y: d.y });
       break;
@@ -868,6 +1008,7 @@ window.addEventListener('message', (e) => {
       s.errors.push({ message: String(d.message || 'Error'), where: d.where || '' });
       if (s.errors.length > 50) s.errors.shift();
       renderCaption(u);
+      refit();
       break;
     case 'title':
       s.title = d.title;
@@ -971,6 +1112,10 @@ $('#settings').addEventListener('click', () => openAppsEditor(state.appId));
 $('#empty-edit').addEventListener('click', () => openAppsEditor(state.appId, currentSource()));
 document.querySelectorAll('.mode button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 $('#rotate').addEventListener('click', rotateAll);
+$('#mirror').addEventListener('click', toggleMirror);
+$('#ext-copy')?.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText('chrome://extensions'); toast('Copied. Paste it into the address bar.'); } catch { toast('Type chrome://extensions into the address bar'); }
+});
 $('#zoom').addEventListener('click', (e) => zoomMenu(e.currentTarget));
 $('#sets').addEventListener('click', (e) => setsMenu(e.currentTarget));
 $('#view-opts').addEventListener('click', (e) => viewMenu(e.currentTarget));
@@ -1000,6 +1145,7 @@ document.addEventListener('keydown', (e) => {
   if (/^[1-4]$/.test(k)) pickDevice(SHELF[+k - 1]);
   else if (k === 'm' || k === 'M') setMode(state.mode === 'one' ? 'many' : 'one');
   else if (k === 'r' || k === 'R') rotateAll();
+  else if (k === 't' || k === 'T') toggleMirror();
   else if (k === 'f' || k === 'F') setZoom('fit');
   else if (k === '0') setZoom(1);
   else if (k === 's' || k === 'S') { set({ safe: !state.safe }); render(); }
