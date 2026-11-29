@@ -254,7 +254,7 @@ function updateUnit(u, url) {
     u.slots.forEach((sl) => sl.device.querySelectorAll('.grip').forEach((g) => g.remove()));
   }
   renderCaption(u);
-  u.slots.forEach((sl) => { sl.down.hidden = !down; sl.down.innerHTML = down ? downMessage() : ''; });
+  u.slots.forEach((sl) => { sl.down.hidden = !isDown(); sl.down.innerHTML = isDown() ? downMessage() : ''; });
   renderStatus(u);
 }
 
@@ -878,8 +878,9 @@ window.addEventListener('message', (e) => {
 
 // ---------- Reachability: say so plainly when a dev server isn't running ----------
 
-let down = false;
+let downUrl = '';            // the address that last failed to answer
 let probing = '';
+const isDown = () => !!downUrl && downUrl === currentUrl();
 let retryTimer;
 async function probe(url) {
   if (!url || probing === url) return;
@@ -893,14 +894,12 @@ async function probe(url) {
   } catch { ok = false; }
   probing = '';
   if (url !== currentUrl()) return;
-  const was = down;
-  down = !ok;
-  if (was !== down) {
-    for (const [, u] of units) u.slots.forEach((sl) => { sl.down.hidden = !down; sl.down.innerHTML = down ? downMessage() : ''; });
-    if (was && !down) { reloadAll(); toast('It\'s up. Reloaded.'); }
-  }
+  const cameUp = ok && downUrl === url;
+  downUrl = ok ? '' : url;
+  for (const [, u] of units) u.slots.forEach((sl) => { sl.down.hidden = !isDown(); sl.down.innerHTML = isDown() ? downMessage() : ''; });
+  if (cameUp) { reloadAll(); toast('It\'s up. Reloaded.'); }
   clearTimeout(retryTimer);
-  if (down) retryTimer = setTimeout(() => probe(currentUrl()), 3000);
+  if (!ok) retryTimer = setTimeout(() => probe(currentUrl()), 3000);
 }
 
 function downMessage() {
