@@ -11,6 +11,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       .catch((err) => reply({ error: String(err && err.message || err) }));
     return true; // reply later
   }
+  if (msg.type === 'reload') {
+    // Re-read the extension's files from disk (unpacked installs), e.g. after Mado's files were replaced.
+    reply({ ok: true, version: chrome.runtime.getManifest().version });
+    setTimeout(() => chrome.runtime.reload(), 100);
+    return false;
+  }
+  if (msg.type === 'version') { reply({ version: chrome.runtime.getManifest().version }); return false; }
   reply({ error: 'unknown request' });
   return false;
 });

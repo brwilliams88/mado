@@ -1106,6 +1106,7 @@ function viewMenu(anchor) {
       { label: 'Screens follow each other', desc: 'When Mirror is off: navigate on one, the rest go too', on: state.follow, run: () => set({ follow: !state.follow }) },
       { label: 'Scroll together', desc: 'When Mirror is off', on: state.scrollSync, run: () => set({ scrollSync: !state.scrollSync }) },
       ...(EXT < EXT_WANT ? [{ label: `Update the Mado extension (you have ${EXT})`, run: showExtensionSheet }] : []),
+      ...(EXT >= '0.3.0' ? [{ label: 'Reload the Mado extension', desc: 'After replacing its files with a newer version', run: async () => { await callExt('reload'); toast('Extension reloaded. Reloading Mado...'); setTimeout(() => location.reload(), 900); } }] : []),
     ] : [{ label: 'Install the Mado extension', desc: 'Mirror, layout checks and phone identity, with no changes to your apps', run: showExtensionSheet }]),
     '-',
     { label: 'Reload when a new version ships', desc: 'Checks the live app every 30 seconds', on: state.watch, run: () => set({ watch: !state.watch }) },
