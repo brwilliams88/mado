@@ -725,6 +725,194 @@ async function captureScreen(slot) {
   return c.toDataURL('image/jpeg', 0.85);
 }
 
+// ---------- Screenshots ----------
+// One press shoots every screen in view. Mado captures its own window twice through the extension:
+// once with the screens clean (no notch, home bar or safe-area shading, square corners, like a shot
+// taken on the device) and once with the devices as drawn. Each screen is cropped from those, so the
+// three styles in the tray switch instantly without shooting again.
+
+const shots = { batches: [], style: localStorage.getItem('mado.shotStyle') || 'screen' };
+let shooting = false;
+const MAX_BATCHES = 12;
+
+const frames = (n = 2) => new Promise((r) => { const step = () => (--n <= 0 ? r() : requestAnimationFrame(step)); requestAnimationFrame(step); });
+
+async function grabWindow() {
+  const resp = await callExt('capture', {}, 2000);
+  if (!resp || !resp.dataUrl) return null;
+  const img = new Image();
+  img.src = resp.dataUrl;
+  try { await img.decode(); } catch { return null; }
+  return img;
+}
+
+// Crop a rect (CSS px) out of a window capture. With a radius, the corners outside it stay transparent.
+function cropTo(img, rect, radius = 0) {
+  const k = img.naturalWidth / innerWidth;
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(rect.width * k));
+  c.height = Math.max(1, Math.round(rect.height * k));
+  const g = c.getContext('2d');
+  if (radius) { g.beginPath(); g.roundRect(0, 0, c.width, c.height, radius * k); g.clip(); }
+  g.drawImage(img, rect.left * k, rect.top * k, rect.width * k, rect.height * k, 0, 0, c.width, c.height);
+  return c;
+}
+
+const toBlob = (canvas) => new Promise((r) => canvas.toBlob(r, 'image/png'));
+
+function shotLabel(view, which) {
+  const dev = DEVICES[view.d];
+  const s = screenOf(view, which);
+  const parts = [dev.name];
+  if (dev.kind === 'fold') parts.push(which === 'cover' ? 'folded' : 'open');
+  if (!dev.resizable && s.o === 'l') parts.push('landscape');
+  return { title: parts.join(', '), slug: [view.d, dev.kind === 'fold' ? which : null, !dev.resizable ? (s.o === 'l' ? 'landscape' : 'portrait') : `${s.w}x${s.h}`].filter(Boolean).join('-'), native: s.w * (s.dpr || 2) };
+}
+
+function stamp(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+function inWindow(r, top) {
+  return r.width > 0 && r.left >= -1 && r.right <= innerWidth + 1 && r.top >= top - 1 && r.bottom <= innerHeight + 1;
+}
+
+async function shoot() {
+  if (shooting) return;
+  if (!EXT || EXT < '0.3.0') {
+    toast(EXT ? `Screenshots need Mado extension 0.3.0 or newer. You have ${EXT}.` : 'Screenshots need the Mado extension');
+    showExtensionSheet();
+    return;
+  }
+  const list = allSlots().filter(({ s }) => s.screen.isConnected);
+  if (!list.length) { toast('No screens to shoot'); return; }
+  shooting = true;
+  closeMenu();
+  const stageTop = $('#stage').getBoundingClientRect().top;
+  const body = document.body;
+  let clean = null, framed = null, rects = [];
+  try {
+    body.classList.add('shooting', 'shoot-clean', 'no-anim');
+    await frames(2);
+    rects = list.map(({ u, s }) => ({ u, s, screen: s.screen.getBoundingClientRect(), device: s.device.getBoundingClientRect() }))
+      .filter((r) => inWindow(r.device, stageTop));
+    if (!rects.length) { toast('Every screen is out of view. Press F to fit them, then shoot again.'); return; }
+    clean = await grabWindow();
+    body.classList.remove('shoot-clean');
+    await wait(560); // Chrome allows about two captures a second
+    await frames(2);
+    framed = await grabWindow();
+  } finally {
+    body.classList.remove('shooting', 'shoot-clean', 'no-anim');
+    shooting = false;
+  }
+  if (!clean || !framed) { toast('The screenshot did not work. Reload the Mado extension (Show menu), then try again.'); return; }
+
+  const at = new Date();
+  const app = currentApp();
+  const items = [];
+  for (const r of rects) {
+    const scale = r.device.width / (r.s.device.offsetWidth || r.device.width);
+    const radius = (parseFloat(getComputedStyle(r.s.device).borderTopLeftRadius) || 0) * scale;
+    const lab = shotLabel(r.u.view, r.s.which);
+    items.push({
+      title: lab.title,
+      file: `${app.id}-${lab.slug}-${stamp(at)}`,
+      small: cropTo(clean, r.screen).width < lab.native * 0.5,
+      screen: cropTo(clean, r.screen),
+      frame: cropTo(framed, r.device, radius),
+    });
+  }
+  // Together: every device on the stage backdrop, with a margin.
+  const pad = 32;
+  const box = rects.reduce((b, r) => ({ left: Math.min(b.left, r.device.left), top: Math.min(b.top, r.device.top), right: Math.max(b.right, r.device.right), bottom: Math.max(b.bottom, r.device.bottom) }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+  const setRect = { left: Math.max(0, box.left - pad), top: Math.max(stageTop, box.top - pad), right: Math.min(innerWidth, box.right + pad), bottom: Math.min(innerHeight, box.bottom + pad) };
+  setRect.width = setRect.right - setRect.left;
+  setRect.height = setRect.bottom - setRect.top;
+  const set_ = { title: rects.length > 1 ? `${rects.length} screens together` : items[0].title, file: `${app.id}-together-${stamp(at)}`, canvas: cropTo(framed, setRect) };
+
+  for (const it of items) for (const k of ['screen', 'frame']) it[k] = await asShot(it[k]);
+  set_.canvas = await asShot(set_.canvas);
+  const missed = list.length - rects.length;
+  shots.batches.unshift({ at, app: app.name, source: currentSource(), items, set: set_, missed });
+  for (const b of shots.batches.splice(MAX_BATCHES)) releaseBatch(b);
+
+  for (const r of rects) shutter(r.device);
+  renderShots();
+  $('#shots').hidden = false;
+  if (missed) toast(`${missed} screen${missed > 1 ? 's were' : ' was'} out of view and not shot`);
+}
+
+async function asShot(canvas) {
+  const blob = await toBlob(canvas);
+  return { blob, url: URL.createObjectURL(blob), w: canvas.width, h: canvas.height };
+}
+function releaseBatch(b) {
+  for (const it of b.items) { URL.revokeObjectURL(it.screen.url); URL.revokeObjectURL(it.frame.url); }
+  URL.revokeObjectURL(b.set.canvas.url);
+}
+
+function shutter(r) {
+  const f = h('div', { class: 'shutter' });
+  Object.assign(f.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  document.body.append(f);
+  f.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' }).finished.then(() => f.remove(), () => f.remove());
+}
+
+// The cards one style shows for a batch: one per screen, or a single image for Together.
+function shotCards(b, style = shots.style) {
+  if (style === 'set') return [{ title: b.set.title, file: b.set.file, img: b.set.canvas }];
+  return b.items.map((it) => ({ title: it.title, file: `${it.file}${style === 'frame' ? '-framed' : ''}`, img: it[style], small: it.small }));
+}
+
+function renderShots() {
+  document.querySelectorAll('#shots-style button').forEach((btn) => btn.setAttribute('aria-checked', String(btn.dataset.style === shots.style)));
+  const latest = shots.batches[0];
+  const small = shots.style === 'screen' && latest?.items.some((i) => i.small);
+  $('#shots-hint').textContent = small ? 'Smaller than a real device screenshot. Zoom in (0 for 100%) before shooting for sharper images.' : '';
+  $('#shots-save-all').disabled = !latest;
+  const bodyEl = $('#shots-body');
+  bodyEl.innerHTML = '';
+  for (const b of shots.batches) {
+    const row = h('div', { class: 'shot-row' });
+    for (const c of shotCards(b)) {
+      const open = h('button', { class: 'shot-img', title: 'Open full size', onclick: () => window.open(c.img.url, '_blank') }, h('img', { src: c.img.url, alt: c.title }));
+      row.append(h('figure', { class: 'shot' }, open,
+        h('figcaption', {}, h('span', { class: 'name' }, c.title), h('span', { class: 'sub' }, `${c.img.w} × ${c.img.h}`)),
+        h('div', { class: 'shot-acts' },
+          h('button', { class: 'btn', onclick: () => copyShot(c) }, 'Copy'),
+          h('button', { class: 'btn', onclick: () => saveShot(c) }, 'Save'))));
+    }
+    const time = b.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    bodyEl.append(h('section', { class: 'shot-batch' }, h('p', { class: 'shot-when' }, `${b.app} ${SOURCE_LABEL[b.source] || ''}, ${time}`.replace('  ', ' ')), row));
+  }
+}
+const SOURCE_LABEL = { live: 'Live', preview: 'Preview', local: 'Local', url: '' };
+
+async function copyShot(c) {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': c.img.blob })]);
+    toast('Screenshot copied');
+  } catch {
+    toast('Copy did not work. Use Save instead.');
+  }
+}
+function saveShot(c) {
+  const a = h('a', { href: c.img.url, download: `${c.file}.png` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+async function saveAllShots() {
+  const b = shots.batches[0];
+  if (!b) return;
+  const cards = shotCards(b);
+  for (const c of cards) { saveShot(c); await wait(250); }
+  toast(cards.length > 1 ? `Saved ${cards.length} screenshots to Downloads` : 'Saved to Downloads');
+}
+function closeShots() { $('#shots').hidden = true; }
+
 function renderStatus(u) {
   const sl = u.slots;
   if (!sl.length) return;
@@ -1399,6 +1587,14 @@ $('#settings').addEventListener('click', () => openAppsEditor(state.appId));
 $('#empty-edit').addEventListener('click', () => openAppsEditor(state.appId, currentSource()));
 document.querySelectorAll('.mode button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 $('#rotate').addEventListener('click', rotateAll);
+$('#shoot').addEventListener('click', shoot);
+$('#shots-close').addEventListener('click', closeShots);
+$('#shots-save-all').addEventListener('click', saveAllShots);
+document.querySelectorAll('#shots-style button').forEach((b) => b.addEventListener('click', () => {
+  shots.style = b.dataset.style;
+  localStorage.setItem('mado.shotStyle', shots.style);
+  renderShots();
+}));
 $('#mirror').addEventListener('click', toggleMirror);
 $('#checks').addEventListener('click', (e) => (EXT ? issuesMenu(e.currentTarget) : showExtensionSheet()));
 $('#ext-copy')?.addEventListener('click', async () => {
@@ -1422,7 +1618,7 @@ window.addEventListener('blur', () => setTimeout(() => {
 
 document.addEventListener('keydown', (e) => {
   const mod = e.metaKey || e.ctrlKey;
-  if (e.key === 'Escape') { closeMenu(); return; }
+  if (e.key === 'Escape') { if ($('#menu').hidden && !$('#shots').hidden) closeShots(); closeMenu(); return; }
   if (mod && e.key.toLowerCase() === 'r') { e.preventDefault(); reloadAll(); return; }
   if (mod && e.key.toLowerCase() === 'l') { e.preventDefault(); $('#url').focus(); return; }
   if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); appMenu($('#app-picker')); return; }
@@ -1444,6 +1640,7 @@ document.addEventListener('keydown', (e) => {
     const u = [...units.values()].find((x) => x.view.d === 'duo' && x.view.fold === 'lab');
     if (u) animateFold(u, k === '[' ? 'close' : 'open');
   } else if (k === 'c' || k === 'C') toggleChecks();
+  else if (k === 'p' || k === 'P') shoot();
   else if (k === '?') $('#keys-dialog').showModal();
   else return;
   e.preventDefault();

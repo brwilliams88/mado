@@ -399,3 +399,42 @@ kbd { display: inline-block; min-width: 20px; padding: 2px 6px; border-radius: 5
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Screenshots ---------- */
+
+/* While Mado photographs its own window, everything but the devices steps out of frame. */
+body.shooting :is(.caption, .status-line, .fold-ctl, .ruler, .issues, .size-badge, .screen-label, .grip, .toast, .note, .menu, .shelf, .shots, .shutter) { visibility: hidden !important; }
+body.shooting .device.leading, body.shooting .device.drifted { box-shadow: inset 0 0 0 1.5px var(--bezel-edge), 0 30px 60px -20px rgba(0, 0, 0, .55), 0 0 0 1px rgba(0, 0, 0, .4); }
+/* The clean pass: what a screenshot taken on the device would show. */
+body.shoot-clean :is(.island, .punch, .home-ind, .safe-shade, .crease) { visibility: hidden !important; }
+body.shoot-clean .screen { border-radius: 0 !important; }
+
+.shutter { position: fixed; z-index: 30; pointer-events: none; background: #fff; border-radius: 12px; }
+
+.shots {
+  position: fixed; left: 50%; bottom: 104px; translate: -50% 0; z-index: 25;
+  width: min(1120px, calc(100vw - 32px)); max-height: min(440px, 52vh); display: flex; flex-direction: column;
+  background: rgba(20, 28, 62, .96); backdrop-filter: blur(16px) saturate(1.3);
+  border: 1px solid var(--ink-3); border-radius: var(--r-l); box-shadow: 0 24px 60px -16px rgba(0, 0, 0, .7);
+}
+.shots[hidden] { display: none; }
+.shots-head { display: flex; align-items: center; gap: 12px; padding: 12px 12px 10px 18px; border-bottom: 1px solid var(--ink-3); }
+.shots-head h2 { margin: 0; font-size: 14px; font-weight: 650; }
+.shots-hint { flex: 1; margin: 0; color: var(--text-3); font-size: 11.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shots-head .btn:disabled { opacity: .45; cursor: default; }
+.shots-body { overflow: auto; padding: 12px 18px 16px; display: grid; gap: 14px; }
+.shot-when { margin: 0 0 8px; color: var(--text-3); font-size: 11.5px; }
+.shot-row { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 4px; }
+.shot { margin: 0; flex: none; display: grid; gap: 6px; justify-items: start; }
+.shot-img {
+  display: grid; place-items: center; height: 180px; min-width: 90px; padding: 8px; border: 1px solid var(--ink-3); border-radius: var(--r-m);
+  background: repeating-conic-gradient(#232a4a 0 25%, #1b2140 0 50%) 0 0 / 14px 14px; cursor: zoom-in;
+}
+.shot-img:hover { border-color: var(--gold); }
+.shot-img img { max-height: 164px; max-width: 420px; display: block; }
+.shot figcaption { display: flex; gap: 8px; align-items: baseline; font-size: 12px; max-width: 420px; }
+.shot figcaption .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shot figcaption .sub { color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shot-acts { display: flex; gap: 6px; }
+.shot-acts .btn { height: 26px; padding: 0 10px; font-size: 12px; }
+body:has(.shots:not([hidden])) .toast { bottom: auto; top: calc(var(--tb-h) + 14px); }

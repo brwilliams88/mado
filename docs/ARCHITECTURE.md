@@ -31,7 +31,7 @@ Mado is a static web page. Each device on the stage is an `<iframe>` sized to th
 | `js/app.js` | Rendering, the shelf, menus, Mac resizing, the reachability check, the deploy watcher and the bridge host. |
 | `js/editor.js` | The Apps sheet: edit, add, remove, export and import. |
 | `extension/agent.js` | Mado's agent. The Chrome extension injects it into every frame at document start, in the page's own JavaScript world; it wakes only in frames Mado opened (frame name `mado:{config}` and a Mado parent). |
-| `extension/background.js`, `bridge.js` | Screenshots of Mado's own window on request (Fold lab animation now, reviews in v0.4). The page asks through `bridge.js`, an isolated-world relay that only runs on Mado. |
+| `extension/background.js`, `bridge.js` | Screenshots of Mado's own window on request: the Fold lab animation and the Shoot tray (two captures per press, one clean and one with devices, cropped per screen in the page). Reviews come next in v0.4. The page asks through `bridge.js`, an isolated-world relay that only runs on Mado. |
 | `extension/rules.json` | One declarativeNetRequest rule: strip frame-blocking headers from frames Mado opens. |
 | `measure.html` | Reads a real device's viewport, pixel ratio and safe areas. |
 | `sw.js` | Keeps Mado itself working offline. Previews always come from the network. |

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (v0.4)
+
+- Screenshots: Shoot on the shelf (or `P`) photographs every screen in view. A tray shows them three ways: Screen (just the app, square corners, no notch or home bar, like a screenshot taken on the device), With frame (inside the device, transparent corners) and Together (every device on the stage backdrop). Copy or save each one, or Save all. Files are named by app, device, orientation and time. Needs extension 0.3.0.
+
 ## v0.3.0 · 2026-11-29 · Fold lab and layout checks
 
 - Fold lab for the iPhone Duo: one running copy of the app on a Duo you can fold with a hinge slider or Fold and Unfold (`[` and `]`). Flat open, half-folded like a book (the app sees `folded` and two viewport segments), and closed on the outer screen, with a 3D fold animation from a snapshot of the screen.
