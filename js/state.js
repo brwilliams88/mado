@@ -24,6 +24,8 @@ const DEFAULTS = {
   identity: true,      // with the extension: apps in phone and iPad screens see an iPhone or iPad user agent
   follow: true,        // with the extension and Mirror off: when one screen navigates, the others follow
   scrollSync: false,
+  checks: true,        // with the extension: outline layout problems on every screen
+  checkLevel: 'all',   // 'all' shows notes too; 'warn' shows only problems
   stage: 'dusk',       // stage background: 'dusk' | 'day' | 'grid'
   watch: true,
 };
@@ -127,7 +129,7 @@ function applyHash(s) {
   if (!location.hash || location.hash.length < 3) return;
   const p = new URLSearchParams(location.hash.slice(1));
   if (p.get('app') && s.apps.find((a) => a.id === p.get('app'))) s.appId = p.get('app');
-  if (p.get('src')) s.source[s.appId] = p.get('src');
+  if (p.get('src')) { s.source[s.appId] = p.get('src'); s.adhoc = ''; }
   const path = p.get('path');
   if (path && /^https?:/i.test(path)) s.adhoc = path;
   else if (path) { s.path[s.appId] = path; s.adhoc = ''; }
@@ -142,18 +144,22 @@ function applyHash(s) {
 export function encodeView(v) {
   const dev = DEVICES[v.d];
   if (dev.resizable) return `${v.d}.${v.w || dev.w}x${v.h || dev.h}`;
-  if (dev.kind === 'fold') return `${v.d}.${v.fold || 'both'}.${v.o || 'p'}.${v.oi || 'l'}`;
+  if (dev.kind === 'fold') return `${v.d}.${v.fold || 'both'}.${v.o || 'p'}.${v.oi || 'l'}${v.fold === 'lab' ? `.${v.hinge ?? 180}` : ''}`;
   return `${v.d}.${v.o || 'p'}`;
 }
 
 export function decodeView(str) {
-  const [d, a, b, c] = str.split('.');
+  const [d, a, b, c, e] = str.split('.');
   const dev = DEVICES[d];
   if (!dev) return null;
   if (dev.resizable) {
     const [w, h] = (a || '').split('x').map(Number);
     return { d, w: w || dev.w, h: h || dev.h };
   }
-  if (dev.kind === 'fold') return { d, fold: ['both', 'cover', 'inner'].includes(a) ? a : 'both', o: b === 'l' ? 'l' : 'p', oi: c === 'p' ? 'p' : 'l' };
+  if (dev.kind === 'fold') {
+    const v = { d, fold: ['both', 'cover', 'inner', 'lab'].includes(a) ? a : 'both', o: b === 'l' ? 'l' : 'p', oi: c === 'p' ? 'p' : 'l' };
+    if (v.fold === 'lab') v.hinge = Math.max(0, Math.min(180, +e || 180));
+    return v;
+  }
   return { d, o: a === 'l' ? 'l' : 'p' };
 }

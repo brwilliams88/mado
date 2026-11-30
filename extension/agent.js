@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = '0.2.0';
+  var VERSION = '0.3.0';
   var MADO_ORIGINS = ['https://brwilliams88.github.io', 'https://mado.brwilliams.dev'];
   function madoOrigin(o) { return MADO_ORIGINS.indexOf(o) >= 0 || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o); }
 
@@ -98,8 +98,198 @@
     docEl().setAttribute('data-mado-device', dev.id || '');
     docEl().setAttribute('data-mado-orientation', dev.orientation || '');
     if (dev.screen) docEl().setAttribute('data-mado-screen', dev.screen); else docEl().removeAttribute('data-mado-screen');
+    docEl().setAttribute('data-mado-posture', dev.posture || 'continuous');
+    device = dev;
+    setMedia(dev);
+    if (checksOn) scheduleChecks(150);
     try { window.dispatchEvent(new CustomEvent('mado:device', { detail: dev })); } catch (e) { /* ignore */ }
   }
+
+  // ---------- Media emulation: what this screen's CSS and matchMedia see ----------
+  // A frame can't change env(safe-area-inset-*), (pointer), (hover), (device-posture) or the viewport
+  // segments, and Chrome's own overrides apply to the whole Mado window at once. So the agent rewrites
+  // them per screen, inside the app's own stylesheets, and keeps the originals to re-apply on every change.
+  var media = { touch: false, posture: 'continuous', segs: null, segDir: '', safe: { t: 0, r: 0, b: 0, l: 0 } };
+  var FEATURE = /\(\s*(device-posture|horizontal-viewport-segments|vertical-viewport-segments|any-pointer|pointer|any-hover|hover)\s*(?::\s*([\w-]+))?\s*\)/g;
+  var HAS_FEATURE = /\(\s*(device-posture|horizontal-viewport-segments|vertical-viewport-segments|any-pointer|pointer|any-hover|hover)\b/;
+  var HAS_ENV = /env\(\s*(safe-area-inset|viewport-segment)/;
+  function featureValue(name, v) {
+    var hSegs = media.segs && media.segDir === 'h' ? media.segs.length : 1;
+    var vSegs = media.segs && media.segDir === 'v' ? media.segs.length : 1;
+    switch (name) {
+      case 'device-posture': return v ? v === media.posture : true;
+      case 'horizontal-viewport-segments': return v ? +v === hSegs : true;
+      case 'vertical-viewport-segments': return v ? +v === vSegs : true;
+      case 'pointer': case 'any-pointer': return !v ? true : v === 'coarse' ? media.touch : v === 'fine' ? !media.touch : false;
+      case 'hover': case 'any-hover': return !v ? !media.touch : v === 'hover' ? !media.touch : media.touch;
+    }
+    return null;
+  }
+  function rewriteQuery(q) {
+    return q.replace(FEATURE, function (m, name, v) {
+      var r = featureValue(name, v);
+      return r == null ? m : r ? '(min-width: 0px)' : '(max-width: 0.001px)';
+    });
+  }
+  function usesCover() {
+    var m = document.querySelector('meta[name="viewport"]');
+    return !!m && /viewport-fit\s*=\s*cover/i.test(m.content || '');
+  }
+  function rewriteValue(v) {
+    var safe = usesCover() ? media.safe : { t: 0, r: 0, b: 0, l: 0 };
+    v = v.replace(/env\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,[^()]*(?:\([^()]*\)[^()]*)*)?\)/g, function (m, side) {
+      return (safe[side[0]] || 0) + 'px';
+    });
+    v = v.replace(/env\(\s*viewport-segment-(width|height|top|left|bottom|right)\s+(\d+)\s+(\d+)\s*\)/g, function (m, prop, x, y) {
+      if (!media.segs) return m;
+      var i = media.segDir === 'v' ? +y : +x;
+      var s = media.segs[i];
+      if (!s) return m;
+      var val = { width: s.w, height: s.h, top: s.y, left: s.x, bottom: s.y + s.h, right: s.x + s.w }[prop];
+      return val + 'px';
+    });
+    return v;
+  }
+  var origMedia = new WeakMap();
+  var origDecls = new WeakMap();
+  function splitDecls(text) {
+    var out = [], depth = 0, cur = '';
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (c === '(') depth++; else if (c === ')') depth--;
+      if (c === ';' && depth === 0) { out.push(cur); cur = ''; } else cur += c;
+    }
+    if (cur.trim()) out.push(cur);
+    return out;
+  }
+  function fixStyle(style) {
+    var list = origDecls.get(style);
+    if (list === undefined) {
+      list = null;
+      var text = style.cssText || '';
+      if (HAS_ENV.test(text)) {
+        list = [];
+        splitDecls(text).forEach(function (d) {
+          var k = d.indexOf(':');
+          if (k < 0) return;
+          var prop = d.slice(0, k).trim(), val = d.slice(k + 1).trim(), pri = '';
+          if (/!important\s*$/i.test(val)) { pri = 'important'; val = val.replace(/!important\s*$/i, '').trim(); }
+          if (HAS_ENV.test(val)) list.push([prop, val, pri]);
+        });
+      }
+      origDecls.set(style, list);
+    }
+    if (list) list.forEach(function (d) { try { style.setProperty(d[0], rewriteValue(d[1]), d[2]); } catch (e) { /* read-only */ } });
+  }
+  function walkRules(rules) {
+    for (var i = 0; i < rules.length; i++) {
+      var r = rules[i];
+      if (r.media && typeof CSSMediaRule !== 'undefined' && r instanceof CSSMediaRule) {
+        var o = origMedia.get(r);
+        if (o === undefined) { o = HAS_FEATURE.test(r.media.mediaText) ? r.media.mediaText : null; origMedia.set(r, o); }
+        if (o) { var n = rewriteQuery(o); if (r.media.mediaText !== n) r.media.mediaText = n; }
+      }
+      if (r.style) fixStyle(r.style);
+      var kids = null;
+      try { kids = r.cssRules; } catch (e) { kids = null; }
+      if (kids && kids.length) walkRules(kids);
+    }
+  }
+  function applyMedia() {
+    var sheets = [].slice.call(document.styleSheets || []);
+    if (document.adoptedStyleSheets) sheets = sheets.concat([].slice.call(document.adoptedStyleSheets));
+    sheets.forEach(function (sh) {
+      var rules = null;
+      try { rules = sh.cssRules; } catch (e) { rules = null; } // cross-origin sheet: can't read, skip
+      if (rules) walkRules(rules);
+    });
+    notifyQueries();
+  }
+  var mediaTimer = 0;
+  function scheduleMedia() { if (!mediaTimer) mediaTimer = setTimeout(function () { mediaTimer = 0; applyMedia(); }, 30); }
+  whenRoot(function () {
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var added = list[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          var nn = added[j].nodeName;
+          if (nn === 'STYLE' || nn === 'LINK') { scheduleMedia(); if (nn === 'LINK') added[j].addEventListener('load', scheduleMedia); return; }
+        }
+        if (list[i].target && list[i].target.nodeName === 'STYLE') { scheduleMedia(); return; }
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  });
+  document.addEventListener('DOMContentLoaded', applyMedia);
+  window.addEventListener('load', applyMedia);
+
+  // matchMedia: queries about posture, segments, pointer or hover answer for this screen, and fire change events.
+  var nativeMatchMedia = window.matchMedia.bind(window);
+  var wrapped = [];
+  window.matchMedia = function matchMedia(q) {
+    q = String(q);
+    if (!HAS_FEATURE.test(q)) return nativeMatchMedia(q);
+    var listeners = [];
+    var mql = {
+      media: q, onchange: null,
+      get matches() { return nativeMatchMedia(rewriteQuery(q)).matches; },
+      addEventListener: function (t, f) { if (t === 'change' && f) listeners.push(f); },
+      removeEventListener: function (t, f) { listeners = listeners.filter(function (x) { return x !== f; }); },
+      addListener: function (f) { if (f) listeners.push(f); },
+      removeListener: function (f) { listeners = listeners.filter(function (x) { return x !== f; }); },
+      dispatchEvent: function () { return true; },
+    };
+    mql._last = mql.matches;
+    mql._fire = function () {
+      var now = mql.matches;
+      if (now === mql._last) return;
+      mql._last = now;
+      var ev = { type: 'change', matches: now, media: q };
+      listeners.slice().forEach(function (f) { try { f.call(mql, ev); } catch (e) { setTimeout(function () { throw e; }); } });
+      if (typeof mql.onchange === 'function') try { mql.onchange(ev); } catch (e) { setTimeout(function () { throw e; }); }
+    };
+    wrapped.push(mql);
+    return mql;
+  };
+  function notifyQueries() { wrapped.forEach(function (m) { m._fire(); }); }
+  window.addEventListener('resize', function () { notifyQueries(); });
+
+  // navigator.devicePosture and visualViewport.segments, per screen.
+  var postureEvents = new EventTarget();
+  var posture = {
+    get type() { return media.posture; },
+    onchange: null,
+    addEventListener: function (t, f, o) { postureEvents.addEventListener(t, f, o); },
+    removeEventListener: function (t, f, o) { postureEvents.removeEventListener(t, f, o); },
+    dispatchEvent: function (e) { return postureEvents.dispatchEvent(e); },
+  };
+  try { Object.defineProperty(Navigator.prototype, 'devicePosture', { get: function () { return posture; }, configurable: true }); } catch (e) { /* locked */ }
+  if (window.VisualViewport) {
+    try {
+      Object.defineProperty(VisualViewport.prototype, 'segments', {
+        configurable: true,
+        get: function () {
+          if (!media.segs) return [new DOMRect(0, 0, innerWidth, innerHeight)];
+          return media.segs.map(function (s) { return new DOMRect(s.x, s.y, s.w, s.h); });
+        },
+      });
+    } catch (e) { /* locked */ }
+  }
+
+  function setMedia(dev) {
+    var before = media.posture;
+    media.touch = !!dev.touch;
+    media.posture = dev.posture || 'continuous';
+    media.segs = dev.segments && dev.segments.length > 1 ? dev.segments : null;
+    media.segDir = dev.segDir || '';
+    media.safe = dev.safe || { t: 0, r: 0, b: 0, l: 0 };
+    applyMedia();
+    if (before !== media.posture) {
+      var ev = new Event('change');
+      postureEvents.dispatchEvent(ev);
+      if (typeof posture.onchange === 'function') try { posture.onchange(ev); } catch (e) { setTimeout(function () { throw e; }); }
+    }
+  }
+
   whenRoot(function () { applyDevice(cfg.dev); });
 
   // When did the page last change? A follower waits for its page to settle the way the leader's had
@@ -110,6 +300,180 @@
       .observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   });
   var DISCRETE = { pointerdown: 1, click: 1, dblclick: 1, contextmenu: 1, keydown: 1, input: 1, change: 1 };
+
+
+  // ---------- Layout checks ----------
+  // Measured, not guessed: each rule reads real boxes and styles on this screen after the page settles.
+  var device = cfg.dev || null;
+  var checksOn = !!cfg.c;
+  var checkTimer = 0;
+  var lastIssues = '';
+  var INTERACTIVE = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=checkbox],[role=switch],[role=menuitem],[tabindex]:not([tabindex="-1"])';
+  function scheduleChecks(delay) {
+    if (!checksOn) return;
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(function wait() {
+      // Wait for the page to sit still for half a second, so animations don't cause false alarms.
+      if (performance.now() - lastMut < 500) { checkTimer = setTimeout(wait, 250); return; }
+      runChecks();
+    }, delay == null ? 400 : delay);
+  }
+  function box(r) { return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }
+  function label(el) {
+    var t = (el.getAttribute && (el.getAttribute('aria-label') || el.getAttribute('alt') || el.getAttribute('title'))) || (el.innerText || el.value || '');
+    t = String(t).replace(/\s+/g, ' ').trim();
+    var tag = el.tagName.toLowerCase();
+    return t ? '"' + t.slice(0, 40) + '"' : tag + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/)[0] : '');
+  }
+  function shown(el, r) {
+    if (!r.width || !r.height) return false;
+    var cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < 0.05) return false;
+    return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  }
+  function inScroller(el) {
+    for (var n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      var ox = getComputedStyle(n).overflowX;
+      if (ox === 'auto' || ox === 'scroll') return true;
+    }
+    return false;
+  }
+  function fixedAncestor(el) {
+    for (var n = el; n && n !== document.documentElement; n = n.parentElement) {
+      var p = getComputedStyle(n).position;
+      if (p === 'fixed' || p === 'sticky') return n;
+    }
+    return null;
+  }
+  function ownText(el) {
+    for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && c.nodeValue.trim()) return true;
+    return false;
+  }
+  function runChecks() {
+    if (!document.body) return;
+    var issues = [];
+    var touch = device && device.kind !== 'desktop';
+    var add = function (rule, sev, msg, el, r) { if (issues.length < 60) issues.push({ rule: rule, sev: sev, msg: msg, what: el ? label(el) : '', box: r ? box(r) : null }); };
+    try {
+      var se = document.scrollingElement || document.documentElement;
+      var W = innerWidth, H = innerHeight;
+
+      // Sideways scrolling
+      var over = se.scrollWidth - W;
+      if (over > 1) {
+        var culprits = [];
+        document.querySelectorAll('body *').forEach(function (el) {
+          if (culprits.length > 2) return;
+          var r = el.getBoundingClientRect();
+          if (r.right > W + 1 && r.width && r.width <= se.scrollWidth && !inScroller(el)) {
+            var pr = el.parentElement && el.parentElement.getBoundingClientRect();
+            if (!pr || pr.right <= W + 1) culprits.push([el, r]);
+          }
+        });
+        add('sideways', 'warn', 'The page scrolls sideways by ' + over + ' points', culprits[0] && culprits[0][0], culprits[0] && culprits[0][1]);
+        culprits.slice(1).forEach(function (c) { add('sideways', 'warn', 'Wider than the screen', c[0], c[1]); });
+      }
+
+      var foldHits = [];
+      var all = document.body.getElementsByTagName('*');
+      for (var i = 0; i < all.length && i < 4000; i++) {
+        var el = all[i];
+        if (el.closest('svg') && el.tagName.toLowerCase() !== 'svg') continue;
+        var r = el.getBoundingClientRect();
+        if (!shown(el, r)) continue;
+        var cs = getComputedStyle(el);
+        var isCtl = el.matches(INTERACTIVE);
+        var hasText = ownText(el);
+
+        // Text cut off
+        if (hasText && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) {
+          var clipX = el.scrollWidth > el.clientWidth + 1 && cs.overflowX !== 'visible' && cs.overflowX !== 'auto' && cs.overflowX !== 'scroll';
+          var clipY = el.scrollHeight > el.clientHeight + 2 && cs.overflowY !== 'visible' && cs.overflowY !== 'auto' && cs.overflowY !== 'scroll';
+          if (clipX || clipY) {
+            var intended = cs.textOverflow === 'ellipsis' || cs.webkitLineClamp && cs.webkitLineClamp !== 'none';
+            add('clipped', intended ? 'info' : 'warn', intended ? 'Text shortened with "…"' : 'Text is cut off', el, r);
+          }
+        }
+
+        // Tiny text on a phone
+        if (hasText && touch && parseFloat(cs.fontSize) < 11) add('tiny', 'info', 'Text smaller than 11 points (' + Math.round(parseFloat(cs.fontSize)) + ')', el, r);
+
+        if (isCtl) {
+          // Off the side of the screen
+          if ((r.left < -1 || r.right > W + 1) && !inScroller(el)) add('offscreen', 'warn', 'Runs off the side of the screen', el, r);
+
+          // Covered by something else (ignoring dialogs and sticky bars, which cover on purpose)
+          var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          if (cx > 0 && cy > 0 && cx < W && cy < H) {
+            var hit = document.elementFromPoint(cx, cy);
+            if (hit && hit !== el && !el.contains(hit) && !hit.contains(el) && !fixedAncestor(hit)) add('covered', 'warn', 'Covered by another element', el, r);
+          }
+
+          // Small tap target
+          if (touch && !(el.tagName === 'A' && cs.display === 'inline')) {
+            var side = Math.min(r.width, r.height);
+            if (side < 44 && r.width * r.height < 44 * 44) add('target', side < 32 ? 'warn' : 'info', 'Tap target ' + Math.round(r.width) + ' × ' + Math.round(r.height) + ' (aim for 44 × 44)', el, r);
+          }
+        }
+
+        // Under the Dynamic Island, home bar or screen edge
+        if (touch && device && (isCtl || hasText)) {
+          var s = device.safe || {};
+          var under = '';
+          if (device.island && device.orientation === 'portrait' && r.top < 48 && r.right > W / 2 - 63 && r.left < W / 2 + 63) under = 'the Dynamic Island';
+          else if (s.t && r.top < s.t - 4 && isCtl) under = 'the status bar';
+          else if (s.b && r.bottom > H - s.b + 4 && isCtl) under = 'the home bar';
+          else if (s.l && r.left < s.l - 4 && isCtl) under = 'the camera side of the screen';
+          if (under) add('system', isCtl ? 'warn' : 'info', (isCtl ? 'Control' : 'Text') + ' under ' + under, el, r);
+        }
+
+        // Across the fold (iPhone Duo inner screen)
+        if (device && device.fold && (isCtl || hasText) && r.width < W * 0.95 && r.height < H * 0.95) {
+          var f = device.fold;
+          var crosses = f.dir === 'v' ? (r.left < f.at - 2 && r.right > f.at + 2) : (r.top < f.at - 2 && r.bottom > f.at + 2);
+          if (crosses) foldHits.push(el);
+        }
+
+        // Broken image
+        if (el.tagName === 'IMG' && el.complete && !el.naturalWidth && el.getAttribute('src')) add('image', 'warn', "Image didn't load", el, r);
+      }
+      // Group things on the fold by the panel that holds them, so one card is one note, not nine.
+      if (foldHits.length) {
+        var f2 = device.fold, folded = device.posture === 'folded';
+        var crossesFold = function (n) {
+          var q = n.getBoundingClientRect();
+          return q.width < W * 0.95 && q.height < H * 0.95 && (f2.dir === 'v' ? (q.left < f2.at - 2 && q.right > f2.at + 2) : (q.top < f2.at - 2 && q.bottom > f2.at + 2));
+        };
+        var groups = new Map();
+        foldHits.forEach(function (el) {
+          var top = el;
+          for (var n = el.parentElement; n && n !== document.body; n = n.parentElement) { if (crossesFold(n)) top = n; else break; }
+          if (!groups.has(top)) groups.set(top, []);
+          groups.get(top).push(el);
+        });
+        groups.forEach(function (items, top) {
+          var ctl = items.some(function (x) { return x.matches(INTERACTIVE); });
+          var what = items.length > 1 ? 'A panel with ' + items.length + ' items' : (ctl ? 'Control' : 'Text');
+          add('fold', folded ? 'warn' : 'info', what + ' sits across the fold' + (folded ? ' while the phone is half-folded' : ''), items.length > 1 ? top : items[0], (items.length > 1 ? top : items[0]).getBoundingClientRect());
+        });
+      }
+    } catch (e) {
+      add('internal', 'info', 'Mado could not finish checking: ' + (e && e.message), null, null);
+    }
+    // Most serious first; keep the message small.
+    issues.sort(function (a, b) { return (a.sev === 'warn' ? 0 : 1) - (b.sev === 'warn' ? 0 : 1); });
+    var key = JSON.stringify(issues);
+    if (key === lastIssues) return;
+    lastIssues = key;
+    send('issues', { list: issues, url: location.href });
+  }
+  whenRoot(function () {
+    new MutationObserver(function () { if (checksOn) scheduleChecks(); })
+      .observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+  window.addEventListener('load', function () { scheduleChecks(600); });
+  window.addEventListener('scroll', function () { scheduleChecks(300); }, { passive: true });
+  window.addEventListener('resize', function () { scheduleChecks(300); });
 
   // ---------- Followers stay silent ----------
   var contexts = [];
@@ -332,6 +696,7 @@
       case 'device': applyDevice(d.device); break;
       case 'role': setRole(d.role); if (d.role !== 'follower') { queue.length = 0; waitingSince = 0; clearTimeout(pumpTimer); pumpTimer = 0; } break;
       case 'mirror': mirror = !!d.on; break;
+      case 'checks': checksOn = !!d.on; lastIssues = ''; if (checksOn) scheduleChecks(50); else send('issues', { list: [], url: location.href }); break;
       case 'replay': if (role !== 'leader') enqueue(d.ev); break;
       case 'navigate': navigate(d.url); break;
       case 'scroll':

@@ -78,9 +78,19 @@ export function screensOf(view) {
   const dev = DEVICES[view.d];
   if (dev && dev.kind === 'fold') {
     const f = view.fold || 'both';
+    if (f === 'lab') return [foldState(view) === 'closed' ? 'cover' : 'inner'];
     return f === 'both' ? ['cover', 'inner'] : [f];
   }
   return [null];
+}
+
+// Fold lab: one running copy of the app on a Duo you can fold. Hinge angle in degrees:
+// 180 is flat open, below that it's half-folded like a book, and at 15 or less it's closed on the outer screen.
+export const HINGE_CLOSED = 15;
+export const HINGE_FLAT = 175;
+export function foldState(view) {
+  const a = view.hinge ?? 180;
+  return a <= HINGE_CLOSED ? 'closed' : a >= HINGE_FLAT ? 'flat' : 'book';
 }
 
 // Size of one screen in its orientation. The Duo keeps a separate orientation per screen:

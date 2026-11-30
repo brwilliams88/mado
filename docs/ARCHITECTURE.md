@@ -31,6 +31,7 @@ Mado is a static web page. Each device on the stage is an `<iframe>` sized to th
 | `js/app.js` | Rendering, the shelf, menus, Mac resizing, the reachability check, the deploy watcher and the bridge host. |
 | `js/editor.js` | The Apps sheet: edit, add, remove, export and import. |
 | `extension/agent.js` | Mado's agent. The Chrome extension injects it into every frame at document start, in the page's own JavaScript world; it wakes only in frames Mado opened (frame name `mado:{config}` and a Mado parent). |
+| `extension/background.js`, `bridge.js` | Screenshots of Mado's own window on request (Fold lab animation now, reviews in v0.4). The page asks through `bridge.js`, an isolated-world relay that only runs on Mado. |
 | `extension/rules.json` | One declarativeNetRequest rule: strip frame-blocking headers from frames Mado opens. |
 | `measure.html` | Reads a real device's viewport, pixel ratio and safe areas. |
 | `sw.js` | Keeps Mado itself working offline. Previews always come from the network. |
@@ -54,6 +55,18 @@ Five sizes means five copies of the app; Mirror makes them act as one.
 5. **Out of step.** Every 1.5 s Mado compares each follower's page and route with the leader's; three misses in a row, or a tap that never found its button, flags the screen. Text isn't compared: responsive layouts legitimately say different things.
 6. **Resync.** Reload every screen at the leader's URL with a new shared seed.
 
+## Device simulation (agent)
+
+Chrome's own emulation overrides (safe areas, posture, touch) work inside frames but apply to the whole Mado window at once, and viewport segments don't reach frames at all, so the agent simulates per screen instead:
+
+- **Stylesheets.** It walks every readable stylesheet (re-walking when `<style>`/`<link>` elements are added), rewrites `@media` conditions on `device-posture`, `*-viewport-segments`, `pointer`/`any-pointer` and `hover`/`any-hover` to always-true or always-false queries, and replaces `env(safe-area-inset-*)` and `env(viewport-segment-*)` with pixel values. Originals are kept, so every device change re-applies from scratch.
+- **Scripts.** `matchMedia` answers those features for this screen and fires `change`; `navigator.devicePosture` and `visualViewport.segments` are provided per screen.
+- **Limits.** Cross-origin stylesheets can't be read, and taps are still mouse/pointer events.
+
+## Layout checks (agent)
+
+After the page has been still for half a second (and after scrolls, resizes and device changes) the agent measures: document scroll width against the viewport, `scrollWidth`/`scrollHeight` against client size on clipping text elements, interactive elements' boxes against the viewport, the safe-area bands, the Dynamic Island and the Duo crease, `elementFromPoint` at each control's center (ignoring fixed and sticky layers, which cover on purpose), font sizes and image load state. Things on the fold are grouped by the outermost panel that crosses it. Results go to Mado as `issues` with boxes in viewport points; Mado draws them in a layer above each screen.
+
 ## Agent protocol
 
 All messages are `{ mado: 1, type, ... }`. Mado only accepts messages from its own frames; the agent only talks to a Mado parent (github.io/mado, mado.brwilliams.dev, any localhost).
@@ -70,6 +83,8 @@ All messages are `{ mado: 1, type, ... }`. Mado only accepts messages from its o
 | Mado → agent | `mirror` | on | Mirror on or off |
 | Mado → agent | `replay` | ev | Queue and replay a leader event |
 | Mado → agent | `device` | id, kind, screen, w, h, dpr, orientation, safe | CSS variables and `data-mado-*` attributes |
+| Mado → agent | `checks` | on | Layout checks on or off |
+| agent → Mado | `issues` | list of {rule, sev, msg, what, box} | Outlines and lists |
 | Mado → agent | `navigate`, `scroll`, `reload`, `fingerprint` | | |
 
 ## Known limits of frames
@@ -88,8 +103,8 @@ Ground rule: Mado never needs changes in the apps it previews. Everything comes 
 |---|---|
 | v0.1 | Viewer: device shelf, One and Many, Family check, Duo both screens, Mac resizing, safe areas, Real size, dev-server and deploy watching. |
 | **v0.2** | **Mirror**: the Chrome extension, leader and followers, same random numbers, ordered replays that wait for the button, silent followers, out-of-step flags and Resync. Phone and iPad identity, errors per device, frame-blocked pages load. |
-| v0.3 | **Fold lab** for the iPhone Duo: one live copy of the app on a Duo you can fold and unfold with a hinge slider or a Fold button. Flat open shows the inner screen; part-folded (book pose) gives the app the `folded` posture and two viewport segments split at the crease; closed moves the same running app to the 382-wide outer screen with its control strip, the way the real phone adapts in place. The motion is a 3D fold of a frozen frame, then the live app at the new size. Posture and segments come from Chrome's device emulation, driven by the extension through Chrome's debugger API (Chrome shows a "debugging" banner while it's on); the same switch adds real touch and hover/pointer emulation. Fold checks join v0.3 Checks: content straddling the crease in book pose, controls under the outer screen's strip. |
-| v0.3 | **Checks**: automatic flags drawn on each screen after every page change: sideways scrolling, clipped or cut-off text, overlapping buttons, tap targets under 44 points, tappable things under the Dynamic Island or home bar, text or buttons on the Duo fold, tiny text, broken images. A per-device issue list. |
+| **v0.3** | **Fold lab** for the iPhone Duo: one live copy of the app on a Duo you can fold and unfold with a hinge slider or a Fold button. Flat open shows the inner screen; part-folded (book pose) gives the app the `folded` posture and two viewport segments split at the crease; closed moves the same running app to the 382-wide outer screen with its control strip, the way the real phone adapts in place. The motion is a 3D fold of a frozen frame, then the live app at the new size. Posture and segments are simulated per screen by the agent (see Device simulation), with no debugger banner. Fold checks join v0.3 Checks: content straddling the crease in book pose, controls under the outer screen's strip. |
+| **v0.3** | **Checks**: automatic flags drawn on each screen after every page change: sideways scrolling, clipped or cut-off text, overlapping buttons, tap targets under 44 points, tappable things under the Dynamic Island or home bar, text or buttons on the Duo fold, tiny text, broken images. A per-device issue list. |
 | v0.4 | **Review**: screenshots of every screen (the extension can capture Mado's own window), plus a "Review this screen" button that sends them to Claude for notes pinned to each screen. API key held by a small Worker, never in the browser. |
 | v0.5 | **Polish**: the shoji and tatami design pass (see `brand/README.md`) with generated art, onboarding, empty states, accessibility pass, Duo sizes confirmed on a real phone. |
 | v1.0 | Launch on mado.brwilliams.dev, in the Dock, README showcase, extension packaged. |

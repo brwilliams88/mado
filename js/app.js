@@ -4,12 +4,13 @@
 // devices, so switching from iPhone to iPad resizes the running app the way rotating a real
 // device does. In Many mode every view keeps its own frame.
 
-import { DEVICES, SHELF, MORE, SETS, screensOf, screenOf, ptPerInch } from './devices.js';
+import { DEVICES, SHELF, MORE, SETS, screensOf, screenOf, ptPerInch, foldState, HINGE_CLOSED } from './devices.js';
 import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathFrom, DISPLAYS, resetAll } from './state.js';
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '0.2.1';
+export const VERSION = '0.3.0';
+const EXT_WANT = '0.3.0';   // the extension version this Mado expects
 
 // The Mado extension announces itself before this module runs. Without it Mado is a viewer;
 // with it, every screen gets Mado's agent (Mirror, errors, phone identity) without the apps changing.
@@ -91,7 +92,7 @@ function natural(view) {
   const ws = screensOf(view).map((w) => geometry(view, w));
   const w = ws.reduce((a, g) => a + g.devW, 0) + (ws.length - 1) * PAIR_GAP;
   const hh = Math.max(...ws.map((g) => g.devH));
-  const extra = CAPTION_H + (DEVICES[view.d].kind === 'desktop' ? RULER_H : 0) + (ws.length > 1 ? 22 : 0);
+  const extra = CAPTION_H + (DEVICES[view.d].kind === 'desktop' ? RULER_H : 0) + (ws.length > 1 ? 22 : 0) + (view.fold === 'lab' ? 56 : 0);
   return { w, h: hh, extra };
 }
 
@@ -186,7 +187,9 @@ function makeSlot(u, which) {
   slot.overlay = h('div', { class: 'overlay' });
   slot.label = h('div', { class: 'screen-label' });
   slot.badge = h('div', { class: 'size-badge' });
-  slot.screen.append(slot.iframe, slot.overlay);
+  slot.issuesEl = h('div', { class: 'issues' });
+  slot.issues = [];
+  slot.screen.append(slot.iframe, slot.overlay, slot.issuesEl);
   slot.down = h('div', { class: 'down', hidden: true });
   slot.screen.append(slot.down);
   slot.device.append(slot.screen);
@@ -216,6 +219,8 @@ function loadSlot(slot, url, u) {
   slot.t0 = performance.now();
   slot.drift = false;
   slot.misses = 0;
+  slot.issues = [];
+  if (slot.issuesEl) slot.issuesEl.innerHTML = '';
   slot.matched = false;
   slot.iframe.name = frameName(slot, u.view);
   slot.iframe.src = url;
@@ -228,7 +233,7 @@ function frameName(slot, view) {
   const s = screenOf(view, slot.which);
   return 'mado:' + JSON.stringify({
     id: view.d, os: view.d === 'pixel10' ? 'android' : OS[dev.kind] || '', ua: state.identity,
-    s: seed, m: mirrorOn(),
+    s: seed, m: mirrorOn(), c: checksOn(),
     dev: deviceInfo(view, slot),
   });
 }
@@ -236,8 +241,27 @@ function frameName(slot, view) {
 function deviceInfo(view, slot) {
   const dev = DEVICES[view.d];
   const s = screenOf(view, slot.which);
-  return { id: view.d, name: dev.name, kind: dev.kind, screen: slot.which || null, w: s.w, h: s.h, dpr: s.dpr || dev.dpr, orientation: s.o === 'l' ? 'landscape' : 'portrait', safe: s.safe || { t: 0, r: 0, b: 0, l: 0 } };
+  const info = {
+    id: view.d, name: dev.name, kind: dev.kind, screen: slot.which || null, w: s.w, h: s.h, dpr: s.dpr || dev.dpr,
+    orientation: s.o === 'l' ? 'landscape' : 'portrait', safe: s.safe || { t: 0, r: 0, b: 0, l: 0 },
+    touch: dev.kind !== 'desktop', island: !!s.island, posture: 'continuous',
+  };
+  // The Duo's inner screen has a crease down the middle; half-folded it becomes two segments.
+  if (s.crease) {
+    const land = s.o === 'l';
+    info.fold = land ? { dir: 'v', at: s.w / 2 } : { dir: 'h', at: s.h / 2 };
+    if (view.fold === 'lab' && foldState(view) === 'book') {
+      info.posture = 'folded';
+      info.segDir = land ? 'h' : 'v';
+      info.segments = land
+        ? [{ x: 0, y: 0, w: s.w / 2, h: s.h }, { x: s.w / 2, y: 0, w: s.w / 2, h: s.h }]
+        : [{ x: 0, y: 0, w: s.w, h: s.h / 2 }, { x: 0, y: s.h / 2, w: s.w, h: s.h / 2 }];
+    }
+  }
+  return info;
 }
+
+function checksOn() { return !!EXT && state.checks; }
 
 // Mirror needs the extension and more than one screen.
 function mirrorOn() { return !!EXT && state.mirror && state.mode === 'many' && totalSlots() > 1; }
@@ -277,6 +301,8 @@ function updateUnit(u, url) {
     slot.down.style.width = g.strip ? `${g.s.w}px` : '';
     slot.screen.style.setProperty('--r', `${g.r}px`);
     drawOverlay(slot, view, g);
+    drawFoldShade(slot, view);
+    drawIssues(slot);
     slot.label.textContent = whiches.length > 1 ? `${g.s.label}  ${g.s.w} × ${g.s.h}` : '';
     slot.label.hidden = whiches.length < 2;
     slot.badge.textContent = `${g.s.w} × ${g.s.h}`;
@@ -437,14 +463,20 @@ function renderCaption(u) {
     if (u.slots.includes(leader)) c.append(h('span', { class: 'chip role-chip', title: 'Your taps here play on every screen' }, 'Leading'));
     else if (u.slots.some((sl) => sl.drift)) c.append(h('button', { class: 'chip drift-chip', title: `This screen no longer matches the leader. Restart every screen together.${u.slots.find((x) => x.lastMiss)?.lastMiss ? `\n(${u.slots.find((x) => x.lastMiss).lastMiss})` : ''}`, onclick: resync }, 'Out of step: Resync'));
   }
+  const shownIssues = u.slots.flatMap((sl) => visibleIssues(sl));
+  if (checksOn() && shownIssues.length) {
+    const warns = shownIssues.filter((i) => i.sev === 'warn').length;
+    c.append(h('button', { class: `chip issue-chip${warns ? ' warn' : ''}`, title: 'Layout checks on this screen', onclick: (e) => issuesMenu(e.currentTarget, [u]) },
+      warns ? `${warns} problem${warns > 1 ? 's' : ''}` : `${shownIssues.length} note${shownIssues.length > 1 ? 's' : ''}`));
+  }
   const errs = u.slots.reduce((a, sl) => a + sl.errors.length, 0);
   if (errs) c.append(h('button', { class: 'chip err-badge', title: 'Show errors from this screen', onclick: (e) => errorMenu(u, e.currentTarget) }, `${errs} error${errs > 1 ? 's' : ''}`));
 
   const acts = h('span', { class: 'acts' });
   if (dev.kind === 'fold') {
     const seg = h('span', { class: 'seg', role: 'radiogroup', 'aria-label': 'Duo screens' });
-    for (const [k, label] of [['cover', 'Folded'], ['inner', 'Open'], ['both', 'Both']]) {
-      seg.append(h('button', { role: 'radio', 'aria-checked': String((view.fold || 'both') === k), onclick: () => { view.fold = k; save(); render(); } }, label));
+    for (const [k, label] of [['cover', 'Folded'], ['inner', 'Open'], ['both', 'Both'], ['lab', 'Fold lab']]) {
+      seg.append(h('button', { role: 'radio', 'aria-checked': String((view.fold || 'both') === k), title: k === 'lab' ? 'One copy of the app on a Duo you can fold and unfold' : '', onclick: () => { if (k === 'lab' && view.fold !== 'lab') view.hinge = 180; view.fold = k; save(); render(); } }, label));
     }
     acts.append(seg);
   }
@@ -455,6 +487,242 @@ function renderCaption(u) {
     acts.append(h('button', { title: 'Remove', 'aria-label': 'Remove', html: ICONS.close, onclick: () => removeView(view) }));
   }
   c.append(acts);
+  if (dev.kind === 'fold' && view.fold === 'lab') u.caption.after(foldControls(u));
+  else u.el.querySelector('.fold-ctl')?.remove();
+}
+
+// ---------- Layout checks ----------
+
+const RULE_NAMES = {
+  sideways: 'Sideways scrolling', clipped: 'Cut-off text', tiny: 'Tiny text', offscreen: 'Off the screen', covered: 'Covered controls',
+  target: 'Small tap targets', system: 'Under system UI', fold: 'On the fold', image: 'Broken images', internal: 'Mado',
+};
+
+function visibleIssues(slot) {
+  if (!checksOn()) return [];
+  return (slot.issues || []).filter((i) => state.checkLevel === 'all' || i.sev === 'warn');
+}
+
+function drawIssues(slot) {
+  if (!slot.issuesEl) return;
+  const list = visibleIssues(slot);
+  slot.issuesEl.innerHTML = list.filter((i) => i.box).map((i, n) =>
+    `<div class="issue ${i.sev}" data-n="${n}" style="left:${i.box.x}px;top:${i.box.y}px;width:${i.box.w}px;height:${i.box.h}px"><b>${n + 1}</b></div>`).join('');
+}
+
+function totalIssues() {
+  let warn = 0, all = 0;
+  for (const [, u] of units) for (const sl of u.slots) { const v = visibleIssues(sl); all += v.length; warn += v.filter((i) => i.sev === 'warn').length; }
+  return { warn, all };
+}
+
+function renderChecksTool() {
+  const b = $('#checks');
+  if (!b) return;
+  const { warn, all } = totalIssues();
+  b.classList.toggle('on', checksOn());
+  b.classList.toggle('needs-ext', !EXT);
+  const badge = b.querySelector('.badge');
+  badge.textContent = all ? String(warn || all) : '';
+  badge.classList.toggle('warn', !!warn);
+  badge.hidden = !checksOn() || !all;
+  b.title = !EXT ? 'Layout checks need the Mado extension' : checksOn() ? `Layout checks: ${warn} problems, ${all - warn} notes (C)` : 'Turn on layout checks (C)';
+}
+
+function toggleChecks() {
+  if (!EXT) { showExtensionSheet(); return; }
+  set({ checks: !state.checks });
+  for (const { s } of allSlots()) if (s.bridged) post(s, { type: 'checks', on: checksOn() });
+  for (const [, u] of units) { u.slots.forEach(drawIssues); renderCaption(u); }
+  renderChecksTool();
+  toast(state.checks ? 'Layout checks on' : 'Layout checks off');
+}
+
+// Flash an issue's outline so it's easy to find.
+function flashIssue(slot, n) {
+  const el = slot.issuesEl.querySelector(`[data-n="${n}"]`);
+  if (!el) return;
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+
+function issuesMenu(anchor, list = [...units.values()]) {
+  if (!checksOn()) { toggleChecks(); return; }
+  const items = [];
+  for (const u of list) {
+    const dev = DEVICES[u.view.d];
+    for (const sl of u.slots) {
+      const v = visibleIssues(sl);
+      if (!v.length) continue;
+      const where = dev.name + (sl.which ? `, ${screenOf(u.view, sl.which).label.toLowerCase()}` : '');
+      items.push({ head: `${where}` });
+      v.slice(0, 14).forEach((i, n) => items.push({
+        label: `${n + 1}. ${i.msg}`, desc: [RULE_NAMES[i.rule], i.what].filter(Boolean).join(': '),
+        icon: h('span', { class: `sev-dot ${i.sev}` }), run: () => flashIssue(sl, n),
+      }));
+      if (v.length > 14) items.push({ label: `${v.length - 14} more on this screen`, run: () => {} });
+    }
+  }
+  if (!items.length) items.push({ head: 'No layout problems found on these screens' });
+  items.push('-',
+    { label: 'Show notes too', desc: 'Small targets, shortened text and other notes', on: state.checkLevel === 'all', run: () => { set({ checkLevel: state.checkLevel === 'all' ? 'warn' : 'all' }); for (const [, u] of units) { u.slots.forEach(drawIssues); renderCaption(u); } renderChecksTool(); } },
+    { label: 'Turn checks off', hint: 'C', run: toggleChecks });
+  openMenu(anchor, items, { align: 'center', above: true });
+}
+
+// ---------- Fold lab ----------
+
+const POSTURE_TEXT = {
+  flat: 'Open flat. One screen; the app sees "continuous".',
+  book: 'Half-folded like a book. The app sees "folded" and two segments split at the crease.',
+  closed: 'Closed. The same app moves to the outer screen.',
+};
+
+function hingeSvg(angle) {
+  // Side view of the phone: the left half lies flat, the right half rises with the hinge.
+  const a = (180 - angle) * Math.PI / 180;
+  const x = 20 + 18 * Math.cos(a), y = 22 - 18 * Math.sin(a);
+  return `<svg viewBox="0 0 42 26" width="42" height="26" aria-hidden="true"><path d="M2 22H20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 22L${x.toFixed(1)} ${y.toFixed(1)}" stroke="var(--gold)" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="22" r="2.2" fill="var(--gold-soft)"/></svg>`;
+}
+
+function foldControls(u) {
+  const view = u.view;
+  let el = u.el.querySelector('.fold-ctl');
+  const angle = Math.round(view.hinge ?? 180);
+  const st = foldState(view);
+  if (!el) {
+    el = h('div', { class: 'fold-ctl' });
+    const btn = h('button', { class: 'btn fold-btn' });
+    const range = h('input', { type: 'range', min: '0', max: '180', step: '1', 'aria-label': 'Hinge angle' });
+    const glyph = h('span', { class: 'hinge' });
+    const deg = h('span', { class: 'deg num' });
+    const note = h('div', { class: 'fold-note' });
+    btn.addEventListener('click', () => animateFold(u, foldState(u.view) === 'closed' ? 'open' : 'close'));
+    range.addEventListener('input', () => setHinge(u, +range.value));
+    range.addEventListener('change', () => save());
+    el.append(btn, glyph, range, deg, note);
+  }
+  const [btn, glyph, range, deg, note] = el.children;
+  btn.textContent = st === 'closed' ? 'Unfold' : 'Fold';
+  glyph.innerHTML = hingeSvg(angle);
+  if (document.activeElement !== range) range.value = String(angle);
+  deg.textContent = `${angle}°`;
+  note.textContent = POSTURE_TEXT[st];
+  return el;
+}
+
+// Moving the slider. Crossing into or out of "closed" swaps screens; the same app keeps running.
+function setHinge(u, angle) {
+  const view = u.view;
+  const before = foldState(view);
+  view.hinge = angle;
+  const after = foldState(view);
+  if (before !== after && (before === 'closed' || after === 'closed')) { render(); return; }
+  for (const sl of u.slots) { sendDevice(sl, view); drawFoldShade(sl, view); }
+  foldControls(u);
+  if (before !== after) renderCaption(u);
+}
+
+// Shade the far half the way light falls across a half-closed book.
+function drawFoldShade(slot, view) {
+  let shade = slot.device.querySelector('.fold-shade');
+  const s = screenOf(view, slot.which);
+  if (view.fold !== 'lab' || !s.crease || foldState(view) !== 'book') { shade?.remove(); return; }
+  if (!shade) { shade = h('div', { class: 'fold-shade' }); slot.screen.append(shade); }
+  const land = s.o === 'l';
+  const depth = (180 - (view.hinge ?? 180)) / 180;
+  Object.assign(shade.style, land
+    ? { left: '50%', top: '0', width: '50%', height: '100%', background: `linear-gradient(90deg, rgba(0,0,0,${0.10 + depth * 0.45}), rgba(0,0,0,${0.02 + depth * 0.25}))` }
+    : { left: '0', top: '50%', width: '100%', height: '50%', background: `linear-gradient(180deg, rgba(0,0,0,${0.10 + depth * 0.45}), rgba(0,0,0,${0.02 + depth * 0.25}))` });
+}
+
+// Fold or unfold with a 3D flap over the crease. Closing shows the far half of the screen folding over
+// (a snapshot of it when the extension can take one), then the app moves to the outer screen.
+let folding = false;
+async function animateFold(u, dir) {
+  if (folding) return;
+  folding = true;
+  const view = u.view;
+  try {
+    if (dir === 'open') {
+      view.hinge = 90;
+      render();
+      await wait(330);
+    }
+    const slot = u.slots[0];
+    const g = geometry(view, 'inner');
+    const land = g.s.o === 'l';
+    const flap = h('div', { class: `flap ${land ? 'v' : 'h'}` });
+    const front = h('div', { class: 'face front' });
+    const back = h('div', { class: 'face back' }, h('span', { class: 'cam' }));
+    flap.append(front, back);
+    const half = land
+      ? { left: g.scrX + g.s.w / 2, top: g.scrY, width: g.s.w / 2, height: g.s.h }
+      : { left: g.scrX, top: g.scrY + g.s.h / 2, width: g.s.w, height: g.s.h / 2 };
+    Object.assign(flap.style, { left: `${half.left}px`, top: `${half.top}px`, width: `${half.width}px`, height: `${half.height}px` });
+    if (dir === 'close') {
+      const shot = await captureScreen(slot);
+      if (shot) Object.assign(front.style, { backgroundImage: `url(${shot})`, backgroundSize: land ? '200% 100%' : '100% 200%', backgroundPosition: land ? '100% 0' : '0 100%' });
+    }
+    slot.device.append(flap);
+    const axis = land ? 'Y' : 'X';
+    const sign = land ? -1 : 1;
+    const from = dir === 'close' ? 0 : 180 * sign, to = dir === 'close' ? 180 * sign : 0;
+    const anim = flap.animate([{ transform: `rotate${axis}(${from}deg)` }, { transform: `rotate${axis}(${to}deg)` }], { duration: 760, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' });
+    const t0 = performance.now();
+    const tick = () => {
+      const lin = Math.min(1, (performance.now() - t0) / 760);
+      const k = lin < 0.5 ? 4 * lin ** 3 : 1 - (-2 * lin + 2) ** 3 / 2; // same curve as the flap
+      const angle = dir === 'close' ? 180 * (1 - k) : 180 * k;
+      const ctl = u.el.querySelector('.fold-ctl');
+      if (ctl) { ctl.querySelector('.hinge').innerHTML = hingeSvg(angle); ctl.querySelector('.deg').textContent = `${Math.round(angle)}°`; ctl.querySelector('input').value = String(Math.round(angle)); }
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    await anim.finished.catch(() => {});
+    view.hinge = dir === 'close' ? 0 : 180;
+    save();
+    render();
+    setTimeout(() => flap.remove(), dir === 'close' ? 80 : 0);
+  } finally {
+    folding = false;
+  }
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- Talking to the extension's background (screenshots) ----------
+
+const extCalls = new Map();
+let extSeq = 0;
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (e.source !== window || !d || d.madoExt !== 1 || d.dir !== 'from-ext') return;
+  extCalls.get(d.id)?.(d.resp);
+  extCalls.delete(d.id);
+});
+function callExt(type, payload = {}, timeout = 600) {
+  if (!EXT || EXT < '0.3.0') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const id = ++extSeq;
+    extCalls.set(id, resolve);
+    window.postMessage({ madoExt: 1, dir: 'to-ext', id, type, ...payload }, location.origin);
+    setTimeout(() => { if (extCalls.has(id)) { extCalls.delete(id); resolve(null); } }, timeout);
+  });
+}
+
+// A snapshot of one screen, cropped from a capture of Mado's own window.
+async function captureScreen(slot) {
+  const resp = await callExt('capture', {}, 500);
+  if (!resp || !resp.dataUrl) return null;
+  const r = slot.screen.getBoundingClientRect();
+  const img = new Image();
+  img.src = resp.dataUrl;
+  try { await img.decode(); } catch { return null; }
+  const k = img.naturalWidth / innerWidth;
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(r.width * k));
+  c.height = Math.max(1, Math.round(r.height * k));
+  c.getContext('2d').drawImage(img, r.left * k, r.top * k, r.width * k, r.height * k, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
 }
 
 function renderStatus(u) {
@@ -673,6 +941,7 @@ function renderChrome() {
   }, h('span', { class: 'sil', html: '<svg viewBox="0 0 24 34"><circle class="feat" cx="5" cy="24" r="2"/><circle class="feat" cx="12" cy="24" r="2"/><circle class="feat" cx="19" cy="24" r="2"/></svg>' }),
   h('span', { class: 'lbl' }, soloExtra ? DEVICES[soloD].short : 'More')));
 
+  renderChecksTool();
   const mb = $('#mirror');
   mb.classList.toggle('on', !!EXT && state.mirror);
   mb.classList.toggle('needs-ext', !EXT);
@@ -832,10 +1101,12 @@ function viewMenu(anchor) {
     '-', { head: EXT ? `Mado extension ${EXT}` : 'Needs the Mado extension' },
     ...(EXT ? [
       { label: 'Mirror my taps', desc: 'One screen leads, the rest follow', hint: 'T', on: state.mirror, run: toggleMirror },
+      { label: 'Layout checks', desc: 'Outline cut-off text, small targets, things under the notch or on the fold', hint: 'C', on: state.checks, run: toggleChecks },
       { label: 'Phone and iPad identity', desc: 'Apps see an iPhone or iPad, not a Mac. Applies on reload.', on: state.identity, run: () => { set({ identity: !state.identity }); reloadAll(); } },
       { label: 'Screens follow each other', desc: 'When Mirror is off: navigate on one, the rest go too', on: state.follow, run: () => set({ follow: !state.follow }) },
       { label: 'Scroll together', desc: 'When Mirror is off', on: state.scrollSync, run: () => set({ scrollSync: !state.scrollSync }) },
-    ] : [{ label: 'Install the Mado extension', desc: 'Mirror, errors and phone identity, with no changes to your apps', run: showExtensionSheet }]),
+      ...(EXT < EXT_WANT ? [{ label: `Update the Mado extension (you have ${EXT})`, run: showExtensionSheet }] : []),
+    ] : [{ label: 'Install the Mado extension', desc: 'Mirror, layout checks and phone identity, with no changes to your apps', run: showExtensionSheet }]),
     '-',
     { label: 'Reload when a new version ships', desc: 'Checks the live app every 30 seconds', on: state.watch, run: () => set({ watch: !state.watch }) },
     { label: 'Keyboard shortcuts', hint: '?', run: () => $('#keys-dialog').showModal() },
@@ -958,6 +1229,7 @@ window.addEventListener('message', (e) => {
     case 'ready':
       s.bridged = true;
       post(s, { type: 'mirror', on: mirrorOn() });
+      post(s, { type: 'checks', on: checksOn() });
       post(s, { type: 'role', role: !mirrorOn() ? 'idle' : s === leader ? 'leader' : 'follower' });
       s.url = d.url || s.url;
       s.title = d.title || '';
@@ -1015,6 +1287,13 @@ window.addEventListener('message', (e) => {
       s.errors.push({ message: String(d.message || 'Error'), where: d.where || '' });
       if (s.errors.length > 50) s.errors.shift();
       renderCaption(u);
+      refit();
+      break;
+    case 'issues':
+      s.issues = Array.isArray(d.list) ? d.list : [];
+      drawIssues(s);
+      renderCaption(u);
+      renderChecksTool();
       refit();
       break;
     case 'title':
@@ -1120,6 +1399,7 @@ $('#empty-edit').addEventListener('click', () => openAppsEditor(state.appId, cur
 document.querySelectorAll('.mode button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 $('#rotate').addEventListener('click', rotateAll);
 $('#mirror').addEventListener('click', toggleMirror);
+$('#checks').addEventListener('click', (e) => (EXT ? issuesMenu(e.currentTarget) : showExtensionSheet()));
 $('#ext-copy')?.addEventListener('click', async () => {
   try { await navigator.clipboard.writeText('chrome://extensions'); toast('Copied. Paste it into the address bar.'); } catch { toast('Type chrome://extensions into the address bar'); }
 });
@@ -1158,8 +1438,12 @@ document.addEventListener('keydown', (e) => {
   else if (k === 's' || k === 'S') { set({ safe: !state.safe }); render(); }
   else if (k === 'd' || k === 'D') {
     const v = state.mode === 'one' ? state.views[state.solo] : state.views.find((x) => x.d === 'duo');
-    if (v?.d === 'duo') { const order = ['cover', 'inner', 'both']; v.fold = order[(order.indexOf(v.fold || 'both') + 1) % 3]; save(); render(); }
-  } else if (k === '?') $('#keys-dialog').showModal();
+    if (v?.d === 'duo') { const order = ['cover', 'inner', 'both', 'lab']; v.fold = order[(order.indexOf(v.fold || 'both') + 1) % 4]; if (v.fold === 'lab') v.hinge = 180; save(); render(); }
+  } else if (k === '[' || k === ']') {
+    const u = [...units.values()].find((x) => x.view.d === 'duo' && x.view.fold === 'lab');
+    if (u) animateFold(u, k === '[' ? 'close' : 'open');
+  } else if (k === 'c' || k === 'C') toggleChecks();
+  else if (k === '?') $('#keys-dialog').showModal();
   else return;
   e.preventDefault();
 });
@@ -1176,6 +1460,7 @@ window.addEventListener('hashchange', () => location.reload());
 }
 render({ animate: false });
 save();
+if (EXT && EXT < EXT_WANT) setTimeout(() => showNote(`Your Mado extension is ${EXT}; this Mado works best with ${EXT_WANT}. Download the new one from Show > Install the Mado extension and reload it in chrome://extensions.`), 800);
 {
   const app = currentApp();
   if (app.note && (currentSource() === 'live' || !app.sources.live)) showNote(app.note);

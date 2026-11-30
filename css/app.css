@@ -278,6 +278,46 @@ body:not(.show-status) .status { display: none; }
 .steps .btn { margin-right: 6px; }
 .linkish { border: 0; background: none; padding: 0; color: var(--gold-soft); text-decoration: underline; font: inherit; }
 
+/* Layout checks */
+.issues { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.issue { position: absolute; border-radius: 6px; outline: 2.5px solid var(--beni); outline-offset: 1px; background: rgba(240, 100, 92, .08); }
+.issue.info { outline: 2px dashed var(--local); background: rgba(111, 179, 242, .06); }
+.issue b { position: absolute; top: -11px; left: -11px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--beni); color: #fff; font: 700 12px/22px -apple-system, system-ui; text-align: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
+.issue.info b { background: var(--local); color: #06223F; }
+.issue.flash { animation: issue-flash 1s ease 2; }
+@keyframes issue-flash { 50% { outline-width: 6px; background: rgba(242, 176, 53, .35); } }
+.caption .issue-chip { color: #BFE0FF; background: rgba(111, 179, 242, .16); font-weight: 600; font-size: 11.5px; cursor: pointer; }
+.caption .issue-chip.warn { color: #FFC2BE; background: rgba(240, 100, 92, .18); }
+.checks-tool { position: relative; }
+.checks-tool.on { color: var(--gold-soft); }
+.checks-tool.on svg { stroke: var(--gold); }
+.checks-tool.needs-ext { opacity: .6; }
+.checks-tool .badge { position: absolute; top: 6px; right: 8px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--local); color: #06223F; font: 700 10.5px/17px -apple-system, system-ui; font-style: normal; }
+.checks-tool .badge.warn { background: var(--beni); color: #fff; }
+.sev-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--local); }
+.sev-dot.warn { background: var(--beni); }
+.muted { color: var(--text-3); }
+
+/* Fold lab */
+.fold-ctl { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 4px 10px; width: min(100%, 520px); margin-top: -4px; }
+.fold-ctl .fold-btn { height: 28px; padding: 0 14px; background: var(--gold); border-color: var(--gold); color: #2B1E00; }
+.fold-ctl .fold-btn:hover { background: var(--gold-soft); }
+.fold-ctl .hinge { color: var(--text-2); display: grid; }
+.fold-ctl input[type=range] { width: 100%; accent-color: var(--gold); }
+.fold-ctl .deg { color: var(--text); font-weight: 600; min-width: 3.2em; text-align: right; }
+.fold-ctl .fold-note { grid-column: 1 / -1; color: var(--text-3); font-size: 11.5px; text-align: center; }
+.fold-shade { position: absolute; pointer-events: none; z-index: 1; transition: background .2s; }
+.slot .device { perspective: 2400px; }
+.flap { position: absolute; z-index: 4; transform-style: preserve-3d; pointer-events: none; }
+.flap.v { transform-origin: 0 50%; }
+.flap.h { transform-origin: 50% 0; }
+.flap .face { position: absolute; inset: 0; backface-visibility: hidden; }
+.flap .front { background: linear-gradient(90deg, #2C3A6A, #1A2448); box-shadow: inset 0 0 40px rgba(0, 0, 0, .35); }
+.flap.v .back { transform: rotateY(180deg); }
+.flap.h .back { transform: rotateX(180deg); }
+.flap .back { background: linear-gradient(135deg, #3A3C45, #22232A); border-radius: 12px; }
+.flap .back .cam { position: absolute; top: 18px; right: 18px; width: 64px; height: 64px; border-radius: 18px; background: #18191E; box-shadow: inset 0 0 0 2px #444650; }
+
 /* ---------- Menus, sheets, toast ---------- */
 
 .menu {
@@ -297,6 +337,7 @@ body:not(.show-status) .status { display: none; }
 .menu .sep { height: 1px; margin: 5px 6px; background: var(--ink-3); }
 .menu .head { padding: 6px 10px 4px; color: var(--text-3); font-size: 11.5px; }
 .menu .item .app-icon { width: 24px; height: 24px; }
+.menu .item .sev-dot { margin-top: 1px; }
 
 .toast {
   position: fixed; left: 50%; bottom: 104px; translate: -50% 0; z-index: 60; padding: 9px 16px; border-radius: 999px;

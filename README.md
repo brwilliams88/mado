@@ -43,9 +43,46 @@ The extension also:
 
 Without the extension Mado is still a full viewer; the Mirror button walks you through installing it.
 
+## Fold lab: the iPhone Duo, folding
+
+Pick **Fold lab** under the Duo. One running copy of the app sits on a Duo you can fold: drag the hinge, or press **Fold** and **Unfold** (`[` and `]`).
+
+- **Flat open:** the inner screen, 951 × 669. The app sees the `continuous` posture.
+- **Half-folded like a book:** the app sees `folded`, `(device-posture: folded)` matches, and the screen splits into two viewport segments at the crease (`(horizontal-viewport-segments: 2)`, `env(viewport-segment-*)`, `visualViewport.segments`). The far half is shaded at the hinge angle.
+- **Closed:** the same app, still running, moves to the 382-wide outer screen with its system-controls column, the way the real phone adapts in place.
+
+The fold itself is a 3D flip of a snapshot of the screen, then the live app at its new size, so you see exactly what survives the fold.
+
+![Fold lab: Kaimon half-folded at 120 degrees, with its install card flagged for sitting across the fold](docs/readme/fold-lab.webp)
+
+## Layout checks
+
+With the extension, Mado measures every screen after it settles and outlines what it finds, numbered, with a list per device (the **Checks** button, or `C` to turn them off). No AI involved: these are measurements, so they're instant and free.
+
+- The page scrolling sideways, and what's too wide
+- Text cut off (or shortened with "…", as a note)
+- Controls running off the screen or covered by something else
+- Tap targets smaller than 44 × 44 points
+- Controls under the Dynamic Island, status bar or home bar
+- Text or controls across the Duo's fold (a problem when half-folded, a note when flat)
+- Text smaller than 11 points on a phone, and images that didn't load
+
+Red outlines are problems; dashed blue outlines are notes (turn notes off in the Checks list).
+
+![Layout checks on a page with planted problems: numbered outlines on each device and the list of what was found](docs/readme/checks.webp)
+
+## Device simulation
+
+Inside each screen the extension rewrites what the app's own CSS and scripts see, per device, so a phone and an iPad side by side each get their own answers:
+
+- `env(safe-area-inset-*)` gets the device's real insets (when the app uses `viewport-fit=cover`), so apps move out from under the Dynamic Island the way they do on the phone
+- `(pointer: coarse)`, `(hover: none)` and touch points for phones and tablets
+- Device posture and viewport segments for the Duo's Fold lab
+- An iPhone, iPad or Pixel user agent
+
 ## Keyboard
 
-`1`–`4` devices · `M` One or Many · `T` Mirror on or off · `R` rotate · `D` Duo folded, open or both · `F` fit · `0` 100% · `S` safe areas · `⌘R` reload every screen · `⌘L` address · `⌘K` switch app · `⌥`-click to add a second copy of a device · `?` all shortcuts
+`1`–`4` devices · `M` One or Many · `T` Mirror on or off · `C` checks on or off · `[` `]` fold and unfold the Duo · `R` rotate · `D` Duo folded, open, both or Fold lab · `F` fit · `0` 100% · `S` safe areas · `⌘R` reload every screen · `⌘L` address · `⌘K` switch app · `⌥`-click to add a second copy of a device · `?` all shortcuts
 
 ## Install it in the Dock
 
@@ -63,7 +100,7 @@ Device sizes come from Apple's specs. The iPhone Duo uses WebKit's published Saf
 
 ## What a frame can't fake
 
-A preview frame is the same browser as the Mac. With the extension, apps see a phone or iPad user agent and touch points, but CSS `hover` and `pointer` media queries still report a mouse, and taps arrive as pointer and mouse events rather than touch events. Layout, media queries for size and orientation, and everything Mirror does match the device. For the rest, test on the real phone.
+A preview frame is the same browser as the Mac. With the extension, apps see the device's user agent, touch points, safe areas, pointer and hover, but taps arrive as pointer and mouse events rather than touch events, and stylesheets loaded from another site can't be adjusted. Layout, media queries for size and orientation, and everything Mirror does match the device. For the rest, test on the real phone.
 
 Without the extension, sites that send `X-Frame-Options` or `frame-ancestors` can't load in a frame; Pop out opens them at the right size instead. Each screen's storage is shared with the other screens but kept apart from your normal browsing, so progress and sign-ins inside Mado are separate from the real app.
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.0 · 2026-11-29 · Fold lab and layout checks
+
+- Fold lab for the iPhone Duo: one running copy of the app on a Duo you can fold with a hinge slider or Fold and Unfold (`[` and `]`). Flat open, half-folded like a book (the app sees `folded` and two viewport segments), and closed on the outer screen, with a 3D fold animation from a snapshot of the screen.
+- Layout checks: numbered outlines and a list per device for sideways scrolling, cut-off text, controls off screen or covered, small tap targets, things under the Dynamic Island or home bar, things across the Duo's fold, tiny text and broken images. Checks button with a count, `C` to toggle, notes on or off.
+- Device simulation per screen: real safe-area insets (apps now clear the Dynamic Island like on the phone), touch-style pointer and hover, posture and viewport segments.
+- Extension 0.3.0 adds a background worker for screenshots. Mado tells you when your extension is older than it expects.
+- Fixes: a link with `src=` now clears a pasted URL; fold controls no longer slip under the shelf.
+
 ## v0.2.1 · 2026-11-29 · Real iPhone Duo sizes
 
 - iPhone Duo now uses WebKit's published Safari viewports: 382 × 678 folded and 951 × 669 open (was an estimate of 466 × 678 and 890 × 626).
