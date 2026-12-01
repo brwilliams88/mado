@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = '0.3.0';
+  var VERSION = '0.4.0';
   var MADO_ORIGINS = ['https://brwilliams88.github.io', 'https://mado.brwilliams.dev'];
   function madoOrigin(o) { return MADO_ORIGINS.indexOf(o) >= 0 || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o); }
 

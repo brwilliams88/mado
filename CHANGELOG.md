@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased (v0.4)
+## v0.4.0 · 2026-11-30 · Screenshots and Claude reviews
 
+- Review with Claude: in the screenshot tray, each set of shots has a Review button and an optional "what to focus on" box. Claude (Sonnet 5.5) looks at every screen together, with Mado's own layout checks, and answers with a short summary and up to 12 findings ranked Fix, Consider and Polish. Each finding is numbered and boxed on its screenshot; hovering a finding lights up its box. Copy for Claude Code turns the findings into a task you can paste into a coding session.
+- Reviews run through mado-review, a small Cloudflare Worker behind Cloudflare Access (Blair's Cloudflare account only, signed in for a week at a time). The Anthropic key lives there, never in the browser. It caps reviews at 100 a day and Mado shows what each review cost, plus the day's and month's totals. A typical review of five screens costs 3 to 4 cents.
 - Screenshots: Shoot on the shelf (or `P`) photographs every screen in view. A tray shows them three ways: Screen (just the app, square corners, no notch or home bar, like a screenshot taken on the device), With frame (inside the device, transparent corners) and Together (every device on the stage backdrop). Copy or save each one, or Save all. Files are named by app, device, orientation and time. Needs extension 0.3.0.
 
 ## v0.3.0 · 2026-11-29 · Fold lab and layout checks

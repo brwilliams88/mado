@@ -9,8 +9,8 @@ import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathF
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '0.3.0';
-const EXT_WANT = '0.3.0';   // the extension version this Mado expects
+export const VERSION = '0.4.0';
+const EXT_WANT = '0.4.0';   // the extension version this Mado expects
 
 // The Mado extension announces itself before this module runs. Without it Mado is a viewer;
 // with it, every screen gets Mado's agent (Mirror, errors, phone identity) without the apps changing.
@@ -816,8 +816,11 @@ async function shoot() {
     const scale = r.device.width / (r.s.device.offsetWidth || r.device.width);
     const radius = (parseFloat(getComputedStyle(r.s.device).borderTopLeftRadius) || 0) * scale;
     const lab = shotLabel(r.u.view, r.s.which);
+    const sc = screenOf(r.u.view, r.s.which);
     items.push({
       title: lab.title,
+      points: { w: sc.w, h: sc.h },
+      checks: (r.s.issues || []).map((i) => [RULE_NAMES[i.rule], i.msg].filter(Boolean).join(': ')),
       file: `${app.id}-${lab.slug}-${stamp(at)}`,
       small: cropTo(clean, r.screen).width < lab.native * 0.5,
       screen: cropTo(clean, r.screen),
@@ -835,7 +838,7 @@ async function shoot() {
   for (const it of items) for (const k of ['screen', 'frame']) it[k] = await asShot(it[k]);
   set_.canvas = await asShot(set_.canvas);
   const missed = list.length - rects.length;
-  shots.batches.unshift({ at, app: app.name, source: currentSource(), items, set: set_, missed });
+  shots.batches.unshift({ id: uid(), at, app: app.name, url: currentUrl(), source: currentSource(), items, set: set_, missed, note: '', review: null });
   for (const b of shots.batches.splice(MAX_BATCHES)) releaseBatch(b);
 
   for (const r of rects) shutter(r.device);
@@ -872,23 +875,179 @@ function renderShots() {
   const small = shots.style === 'screen' && latest?.items.some((i) => i.small);
   $('#shots-hint').textContent = small ? 'Smaller than a real device screenshot. Zoom in (0 for 100%) before shooting for sharper images.' : '';
   $('#shots-save-all').disabled = !latest;
+  $('#shots').classList.toggle('tall', shots.batches.some((b) => b.review));
   const bodyEl = $('#shots-body');
   bodyEl.innerHTML = '';
   for (const b of shots.batches) {
+    const findings = b.review?.state === 'done' ? b.review.data.findings : [];
     const row = h('div', { class: 'shot-row' });
-    for (const c of shotCards(b)) {
-      const open = h('button', { class: 'shot-img', title: 'Open full size', onclick: () => window.open(c.img.url, '_blank') }, h('img', { src: c.img.url, alt: c.title }));
+    shotCards(b).forEach((c, idx) => {
+      const marks = shots.style === 'screen'
+        ? findings.map((f, n) => ({ f, n })).filter(({ f }) => f.screen === idx + 1 && f.box).map(({ f, n }) =>
+          h('span', { class: `mark sev-${f.severity}`, 'data-n': n, style: `left:${f.box[0] * 100}%;top:${f.box[1] * 100}%;width:${f.box[2] * 100}%;height:${f.box[3] * 100}%`, title: f.title }, h('b', {}, String(n + 1))))
+        : [];
+      const open = h('button', { class: 'shot-img', title: 'Open full size', onclick: () => window.open(c.img.url, '_blank') },
+        h('span', { class: 'shot-pic' }, h('img', { src: c.img.url, alt: c.title }), marks));
       row.append(h('figure', { class: 'shot' }, open,
         h('figcaption', {}, h('span', { class: 'name' }, c.title), h('span', { class: 'sub' }, `${c.img.w} × ${c.img.h}`)),
         h('div', { class: 'shot-acts' },
           h('button', { class: 'btn', onclick: () => copyShot(c) }, 'Copy'),
           h('button', { class: 'btn', onclick: () => saveShot(c) }, 'Save'))));
-    }
+    });
     const time = b.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    bodyEl.append(h('section', { class: 'shot-batch' }, h('p', { class: 'shot-when' }, `${b.app} ${SOURCE_LABEL[b.source] || ''}, ${time}`.replace('  ', ' ')), row));
+    const busy = b.review?.state === 'busy';
+    const head = h('div', { class: 'batch-head' },
+      h('p', { class: 'shot-when' }, [b.app, SOURCE_LABELS[b.source]].filter(Boolean).join(' ') + `, ${time}`),
+      h('input', { class: 'review-note', type: 'text', value: b.note || '', placeholder: 'Anything for Claude to focus on? (optional)', 'aria-label': 'What Claude should focus on', disabled: busy, oninput: (e) => { b.note = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') reviewBatch(b); e.stopPropagation(); } }),
+      h('button', { class: 'btn primary review-btn', disabled: busy, onclick: () => reviewBatch(b), title: `Claude reviews ${b.items.length > 1 ? `these ${b.items.length} screens` : 'this screen'} and marks what to fix` },
+        busy ? 'Reviewing…' : b.review?.state === 'done' ? 'Review again' : 'Review with Claude'));
+    bodyEl.append(h('section', { class: 'shot-batch', 'data-batch': b.id }, head, row, reviewPanel(b)));
   }
+  bodyEl.querySelectorAll('.finding').forEach((li) => {
+    const hot = (on) => li.closest('.shot-batch').querySelectorAll(`.mark[data-n="${li.dataset.n}"]`).forEach((m) => m.classList.toggle('hot', on));
+    li.addEventListener('mouseenter', () => hot(true));
+    li.addEventListener('mouseleave', () => hot(false));
+  });
 }
-const SOURCE_LABEL = { live: 'Live', preview: 'Preview', local: 'Local', url: '' };
+
+// ---------- Reviews: Claude looks at a batch of screenshots ----------
+// Mado sends the clean screenshots (made smaller) plus its own layout checks to Blair's review service
+// through the extension; the service holds the Anthropic key, checks the Cloudflare sign-in and keeps a daily cap.
+
+const REVIEW_EXT = '0.4.0';
+const REVIEW_URL = 'https://mado-review.brwilliams88.workers.dev';
+const REVIEW_EDGE = 1092; // longest side sent to Claude, in pixels (about 750 to 1,000 tokens a screen)
+const SEV_LABEL = { fix: 'Fix', consider: 'Consider', polish: 'Polish' };
+let reviewTicker = 0;
+
+async function jpegBase64(blob) {
+  const bmp = await createImageBitmap(blob);
+  const k = Math.min(1, REVIEW_EDGE / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width * k));
+  c.height = Math.max(1, Math.round(bmp.height * k));
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+}
+
+async function reviewBatch(b) {
+  if (b.review?.state === 'busy') return;
+  if (!EXT || EXT < REVIEW_EXT) {
+    b.review = { state: 'error', kind: 'ext', text: EXT ? `Reviews need Mado extension ${REVIEW_EXT}. You have ${EXT}.` : 'Reviews need the Mado extension.' };
+    renderShots();
+    return;
+  }
+  if (shots.style !== 'screen') { shots.style = 'screen'; localStorage.setItem('mado.shotStyle', 'screen'); }
+  b.review = { state: 'busy', started: Date.now() };
+  renderShots();
+  startReviewTicker();
+  const payload = {
+    app: { name: b.app, url: b.url },
+    note: (b.note || '').trim(),
+    shots: await Promise.all(b.items.map(async (it) => ({ title: it.title, points: it.points, checks: it.checks, media: 'image/jpeg', data: await jpegBase64(it.screen.blob) }))),
+  };
+  const resp = await callExt('review', { body: payload }, 150000);
+  if (!resp) b.review = { state: 'error', text: 'No answer from the review service after two and a half minutes. Try again.' };
+  else if (resp.signin) b.review = { state: 'signin' };
+  else if (resp.error) b.review = { state: 'error', text: `Mado could not reach the review service (${resp.error}).` };
+  else if (resp.status === 200 && resp.data) b.review = { state: 'done', data: resp.data };
+  else {
+    const d = resp.data || {};
+    const why = {
+      'daily-limit': d.detail,
+      'no-key': 'The review service has no Anthropic key. Add ANTHROPIC_API_KEY as a secret on the mado-review Worker in Cloudflare.',
+      'bad-key': 'Anthropic turned down the API key on the review service. Check ANTHROPIC_API_KEY on the mado-review Worker.',
+      'not-allowed': 'This Cloudflare sign-in is not on the review service\'s list of allowed emails.',
+    }[d.error];
+    b.review = { state: 'error', text: why || d.detail || `The review service answered ${resp.status}.` };
+  }
+  renderShots();
+}
+
+function startReviewTicker() {
+  if (reviewTicker) return;
+  reviewTicker = setInterval(() => {
+    const busy = shots.batches.filter((b) => b.review?.state === 'busy');
+    if (!busy.length) { clearInterval(reviewTicker); reviewTicker = 0; return; }
+    for (const b of busy) {
+      const el = document.querySelector(`[data-batch="${b.id}"] .review-secs`);
+      if (el) el.textContent = `${Math.round((Date.now() - b.review.started) / 1000)} s`;
+    }
+  }, 500);
+}
+
+// The one-time sign-in: Cloudflare Access opens in a small window; when it closes, try the review again.
+async function signInForReviews(b) {
+  window.open(`${REVIEW_URL}/`, 'mado-review-signin', 'width=520,height=720');
+  b.review = { state: 'signin', waiting: true };
+  renderShots();
+  for (let i = 0; i < 90; i++) {
+    await wait(2000);
+    if (b.review?.state !== 'signin') return;
+    const ping = await callExt('review-ping', {}, 8000);
+    if (ping && ping.status === 200) { reviewBatch(b); return; }
+  }
+  b.review = { state: 'signin' };
+  renderShots();
+}
+
+function reviewPanel(b) {
+  const r = b.review;
+  if (!r) return null;
+  const n = b.items.length;
+  if (r.state === 'busy') {
+    return h('div', { class: 'review review-busy', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }),
+      h('span', {}, `Claude is looking at ${n > 1 ? `${n} screens` : 'the screen'}. This usually takes 15 to 40 seconds.`), h('span', { class: 'review-secs' }, '0 s'));
+  }
+  if (r.state === 'signin') {
+    return h('div', { class: 'review review-msg' },
+      h('p', {}, r.waiting ? 'Finish signing in to Cloudflare in the window that opened. Mado tries again on its own once you are in.' : 'Sign in to your review service once (it stays signed in for a week).'),
+      h('div', { class: 'review-acts' }, h('button', { class: 'btn primary', onclick: () => signInForReviews(b) }, r.waiting ? 'Open sign-in again' : 'Sign in'), h('button', { class: 'btn', onclick: () => reviewBatch(b) }, 'Try again')));
+  }
+  if (r.state === 'error') {
+    return h('div', { class: 'review review-msg error' }, h('p', {}, r.text),
+      h('div', { class: 'review-acts' },
+        r.kind === 'ext' ? h('button', { class: 'btn primary', onclick: showExtensionSheet }, 'How to update') : h('button', { class: 'btn', onclick: () => reviewBatch(b) }, 'Try again')));
+  }
+  const d = r.data;
+  const list = h('ol', { class: 'findings' }, d.findings.map((f, i) => h('li', { class: `finding sev-${f.severity}`, 'data-n': i },
+    h('span', { class: 'num' }, String(i + 1)),
+    h('div', {},
+      h('p', { class: 'f-title' }, h('span', { class: `chip sev-${f.severity}` }, SEV_LABEL[f.severity] || f.severity), ` ${f.title}`,
+        f.screen ? h('span', { class: 'f-where' }, b.items[f.screen - 1]?.title || `Screen ${f.screen}`) : null),
+      f.detail ? h('p', { class: 'f-detail' }, f.detail) : null))));
+  return h('div', { class: 'review review-done' },
+    d.summary ? h('p', { class: 'review-summary' }, d.summary) : null,
+    d.findings.length ? list : h('p', { class: 'review-empty' }, 'Nothing to fix on these screens.'),
+    d.raw ? h('pre', { class: 'review-raw' }, d.raw) : null,
+    h('div', { class: 'review-foot' },
+      h('span', { class: 'review-meta' }, reviewMeta(d)),
+      h('button', { class: 'btn', onclick: () => copyReview(b), title: 'Copy the findings as a task to paste into a coding session' }, 'Copy for Claude Code')));
+}
+
+const money = (usd) => (usd < 1 ? `${(usd * 100).toFixed(usd < 0.1 ? 1 : 0)}¢` : `$${usd.toFixed(2)}`);
+
+function reviewMeta(d) {
+  const parts = [`Sonnet 5.5, ${Math.round((d.ms || 0) / 1000)} s, ${money(d.cost_usd || 0)}`];
+  if (d.today) parts.push(`Today ${d.today.reviews} of ${d.limit} reviews, ${money(d.today.cost_usd)}`);
+  if (d.month) parts.push(`This month ${money(d.month.cost_usd)}`);
+  return parts.join('. ');
+}
+
+async function copyReview(b) {
+  const d = b.review.data;
+  const screens = b.items.map((it, i) => `${i + 1} ${it.title} (${it.points.w}×${it.points.h})`).join(', ');
+  const lines = [
+    `Mado review of ${b.app}${b.url ? ` at ${b.url}` : ''}. Screens: ${screens}.`,
+    d.summary ? `Summary: ${d.summary}` : '',
+    '',
+    ...d.findings.map((f, i) => `${i + 1}. [${SEV_LABEL[f.severity] || f.severity}] ${f.title}${f.screen ? ` (${b.items[f.screen - 1]?.title || `screen ${f.screen}`})` : ''}: ${f.detail}`),
+  ].filter((l, i) => l || i === 2);
+  try { await navigator.clipboard.writeText(lines.join('\n')); toast('Findings copied'); } catch { toast('Copy did not work'); }
+}
 
 async function copyShot(c) {
   try {

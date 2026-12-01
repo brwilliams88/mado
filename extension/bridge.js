@@ -1,4 +1,4 @@
-// Mado extension: relays requests from the Mado page (screenshots for now) to the background worker.
+// Mado extension: relays requests from the Mado page (screenshots, reviews) to the background worker.
 // Runs only in Mado's own top-level page, in the extension's isolated world.
 window.addEventListener('message', (e) => {
   const d = e.data;
