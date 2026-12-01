@@ -55,6 +55,13 @@
 </header>
 
 <div class="note" id="note" hidden></div>
+<div class="update" id="update" role="status" aria-live="polite" hidden>
+  <span class="update-dot" aria-hidden="true"></span>
+  <p><b id="update-title">A new Mado is ready</b> <span id="update-what"></span></p>
+  <button class="btn" id="update-news" type="button">What's new</button>
+  <button class="btn primary" id="update-reload" type="button">Reload</button>
+  <button class="icon-btn" id="update-later" type="button" title="Later" aria-label="Dismiss until the next update"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
 
 <main class="stage" id="stage" aria-label="Device previews">
   <div class="units" id="units"></div>
@@ -167,6 +174,14 @@
       <dt><kbd>?</kbd></dt><dd>This list</dd>
     </dl>
     <footer class="sheet-foot"><span></span><button class="btn primary" value="done">Done</button></footer>
+  </form>
+</dialog>
+
+<dialog id="news-dialog" class="sheet narrow">
+  <form method="dialog" class="sheet-inner">
+    <header class="sheet-head"><h2>What's new in Mado</h2><p id="news-sub"></p></header>
+    <div class="news" id="news-body"></div>
+    <footer class="sheet-foot"><button class="btn" value="later">Later</button><button class="btn primary" value="reload" id="news-reload">Reload now</button></footer>
   </form>
 </dialog>
 

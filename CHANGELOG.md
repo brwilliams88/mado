@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.4.2 · 2026-11-30 · Real computers and update notices
 
-- Chromebook keyboard now spreads outward toward you, with a gentler tilt, like a real open laptop.
+- The Mac window now sits on a MacBook Pro 14 (menu bar with the notch, Dock, keyboard) when it fits on that screen, and on a Studio Display with its stand for bigger windows. Both are drawn to scale.
+- Laptop keyboards come toward you and spread outward as they fade, and they're shorter, so the screen stays the subject. The Chromebook got the same keyboard.
+- Mado tells you when a newer version is live: a bar with what changed, What's new and Reload. Show > Check for a new Mado, Reload Mado and What's new are there any time.
+- Deploys retry once when GitHub Pages hiccups, so an update can't silently fail to go out.
 
 ## v0.4.1 · 2026-11-30 · A real school Chromebook
 

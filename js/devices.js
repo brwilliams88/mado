@@ -31,7 +31,7 @@ export const DEVICES = {
   },
   mac: {
     name: 'Mac', short: 'Mac', owner: 'Blair', kind: 'desktop',
-    w: 1280, h: 800, dpr: 2, ppi: 254, resizable: true, minW: 320, minH: 400,
+    w: 1280, h: 800, dpr: 2, ppi: 254, resizable: true, minW: 320, minH: 400, maxW: 2560, maxH: 1300, frame: 'mac',
     presets: [
       { label: 'Small window', w: 1024, h: 700 },
       { label: 'MacBook Pro 14, half screen', w: 756, h: 860 },
@@ -59,13 +59,39 @@ export const DEVICES = {
   // leave a maximized window 1366 × 650. The lid and keyboard are drawn to the same scale (1 point = 1/135 inch).
   chromebook: { name: 'School Chromebook', short: 'Chromebook', kind: 'desktop', frame: 'chromebook', w: 1366, h: 650, dpr: 1, ppi: 135,
     resizable: true, minW: 320, minH: 400, maxW: 1366, maxH: 650,
-    laptop: { display: { w: 1366, h: 768 }, topUi: 70, shelf: 48, bezel: { x: 84, t: 112, b: 100 }, lidR: 40, deck: 250, key: 101 },
     presets: [
       { label: 'Maximized', w: 1366, h: 650 },
       { label: 'Snapped to half', w: 683, h: 650 },
       { label: 'Small window', w: 1024, h: 600 },
     ] },
 };
+
+// The computers windows are drawn in, to scale in points (CSS pixels). A window sits top-left on the display,
+// under the menu bar, the way a maximized window does. The Mac window picks the MacBook Pro 14 when it fits
+// on its display, otherwise the Studio Display.
+//   display: the screen in points; menu: menu bar (Mac); top: window chrome above the page; bottom: shelf or Dock
+//   bezel: lid or monitor border; deck: keyboard drawn below (pitch = key spacing in points); stand: monitor neck
+export const FRAMES = {
+  chromebook: {
+    label: '11.6-inch Chromebook', display: { w: 1366, h: 768 }, menu: 0, top: 70, bottom: 48, bezel: { x: 84, t: 112, b: 100 }, lidR: 40, dispR: 0,
+    body: '#2A2B2F', brand: 'chromebook', chrome: 'chrome', camera: true,
+    deck: { pitch: 101, height: 150, rows: 'chromebook', color: '#2C2E32', key: '#17181B', legend: '#9EA2AA' },
+  },
+  macbook: {
+    label: 'MacBook Pro 14', display: { w: 1512, h: 982 }, menu: 37, top: 30, bottom: 66, bezel: { x: 22, t: 26, b: 42 }, lidR: 24, dispR: 12,
+    body: '#2D2E32', brand: 'MacBook Pro', chrome: 'mac', notch: { w: 190, h: 32 }, maxW: 1512, maxH: 860,
+    deck: { pitch: 92, height: 120, rows: 'mac', color: '#323337', key: '#111214', legend: '#8F939B' },
+  },
+  studio: {
+    label: 'Studio Display', display: { w: 2560, h: 1440 }, menu: 25, top: 30, bottom: 80, bezel: { x: 64, t: 64, b: 64 }, lidR: 30, dispR: 0,
+    body: '#C9CBCF', edge: true, chrome: 'mac', camera: true, maxW: 2560, maxH: 1300,
+    stand: { w: 520, h: 220 },
+  },
+};
+export function frameOf(dev, s) {
+  if (dev.frame === 'mac') return s.w <= FRAMES.macbook.maxW && s.h <= FRAMES.macbook.maxH ? FRAMES.macbook : FRAMES.studio;
+  return FRAMES[dev.frame] || null;
+}
 
 export const SHELF = ['iphone17pro', 'ipadmini', 'duo', 'mac'];
 export const MORE = ['iphone17promax', 'iphoneair', 'iphone16e', 'iphonese', 'pixel10', 'ipadair11', 'ipadpro13', 'chromebook'];

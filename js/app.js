@@ -4,12 +4,12 @@
 // devices, so switching from iPhone to iPad resizes the running app the way rotating a real
 // device does. In Many mode every view keeps its own frame.
 
-import { DEVICES, SHELF, MORE, SETS, screensOf, screenOf, ptPerInch, foldState, HINGE_CLOSED } from './devices.js';
+import { DEVICES, SHELF, MORE, SETS, screensOf, screenOf, ptPerInch, foldState, HINGE_CLOSED , frameOf } from './devices.js';
 import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathFrom, DISPLAYS, resetAll } from './state.js';
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '0.4.1';
+export const VERSION = '0.4.2';
 const EXT_WANT = '0.4.0';   // the extension version this Mado expects
 
 // The Mado extension announces itself before this module runs. Without it Mado is a viewer;
@@ -70,14 +70,15 @@ function shown() {
 function geometry(view, which) {
   const dev = DEVICES[view.d];
   const s = screenOf(view, which);
-  if (dev.frame === 'chromebook') {
-    // The lid and display stay their real size; the Chrome window sits top-left on the display, maximized by default.
-    const L = dev.laptop;
-    const lidW = L.display.w + 2 * L.bezel.x;
-    const lidH = L.display.h + L.bezel.t + L.bezel.b;
-    const winX = L.bezel.x;
-    const winY = L.bezel.t;
-    return { s, laptop: L, lidW, lidH, winX, winY, devW: lidW, devH: lidH + L.deck, scrX: winX, scrY: winY + L.topUi, r: 0, outerR: 0 };
+  const F = frameOf(dev, screenOf(view, which));
+  if (F) {
+    // The lid (or monitor) and display stay their real size; the window sits top-left under the menu bar.
+    const lidW = F.display.w + 2 * F.bezel.x;
+    const lidH = F.display.h + F.bezel.t + F.bezel.b;
+    const winX = F.bezel.x;
+    const winY = F.bezel.t + F.menu;
+    const below = F.deck ? F.deck.height + 8 : F.stand ? F.stand.h : 0;
+    return { s, frame: F, lidW, lidH, winX, winY, devW: lidW, devH: lidH + below, scrX: winX, scrY: winY + F.top, r: 0, outerR: 0 };
   }
   if (dev.kind === 'desktop') {
     return { s, devW: s.w, devH: s.h + WIN_BAR, scrX: 0, scrY: WIN_BAR, r: 0, outerR: 10 };
@@ -324,7 +325,7 @@ function updateUnit(u, url) {
   if (dev.kind === 'desktop') {
     drawRuler(u, view, u.slots[0].scale);
     const g0 = geometry(view, u.slots[0].which);
-    u.ruler.style.marginLeft = dev.frame ? `${g0.scrX * u.slots[0].scale}px` : '';
+    u.ruler.style.marginLeft = g0.frame ? `${g0.scrX * u.slots[0].scale}px` : '';
     addGrips(u);
     placeGrips(u, g0);
   } else {
@@ -341,10 +342,10 @@ function updateUnit(u, url) {
 function drawOverlay(slot, view, g) {
   const dev = DEVICES[view.d];
   const s = g.s;
-  if (dev.frame === 'chromebook') {
+  if (g.frame) {
     slot.overlay.innerHTML = '';
     slot.device.querySelector('.win-bar')?.remove();
-    drawChromebook(slot, g);
+    drawComputer(slot, g);
     return;
   }
   slot.device.querySelector('.cb')?.remove();
@@ -399,59 +400,112 @@ function drawOverlay(slot, view, g) {
 
 // ---------- Mac window: breakpoint ruler and resize grips ----------
 
-// ---------- Chromebook: lid, ChromeOS display and a keyboard deck that fades out, all at 135 ppi ----------
+// ---------- Computers: Chromebook, MacBook Pro and Studio Display, drawn to scale around the window ----------
 
-const CB_ROWS = [
-  // [legend, width in keys]; the function row is shorter than the rest
-  { h: 0.62, keys: [['esc', 1.25], ['←', 1], ['→', 1], ['↻', 1], ['⤢', 1], ['⧉', 1], ['◌', 1], ['○', 1], ['×', 1], ['−', 1], ['+', 1], ['⏻', 1.25]].map(([k, w]) => [k, w * 14.5 / 13.5]) },
-  { h: 1, keys: [['`', 1], ['1', 1], ['2', 1], ['3', 1], ['4', 1], ['5', 1], ['6', 1], ['7', 1], ['8', 1], ['9', 1], ['0', 1], ['-', 1], ['=', 1], ['backspace', 1.5]] },
-  { h: 1, keys: [['tab', 1.5], ['q', 1], ['w', 1], ['e', 1], ['r', 1], ['t', 1], ['y', 1], ['u', 1], ['i', 1], ['o', 1], ['p', 1], ['[', 1], [']', 1], ['\\', 1]] },
-  { h: 1, keys: [['search', 1.75], ['a', 1], ['s', 1], ['d', 1], ['f', 1], ['g', 1], ['h', 1], ['j', 1], ['k', 1], ['l', 1], [';', 1], ["'", 1], ['enter', 1.75]] },
-  { h: 1, keys: [['shift', 2.25], ['z', 1], ['x', 1], ['c', 1], ['v', 1], ['b', 1], ['n', 1], ['m', 1], [',', 1], ['.', 1], ['/', 1], ['shift', 2.25]] },
-];
+// Keyboard rows as [legend, width in keys]; every row is 14.5 keys wide. h is the row's depth in keys.
+const fnRow = (keys, edge) => ({ h: 0.6, keys: [[keys[0], edge], ...keys.slice(1, -1).map((k) => [k, (14.5 - 2 * edge) / (keys.length - 2)]), [keys[keys.length - 1], edge]] });
+const DECK_ROWS = {
+  chromebook: [
+    fnRow(['esc', '←', '→', '↻', '⤢', '⧉', '◌', '○', '×', '−', '+', '⏻'], 1.35),
+    { h: 1, keys: [['`', 1], ...'1234567890-='.split('').map((k) => [k, 1]), ['backspace', 1.5]] },
+    { h: 1, keys: [['tab', 1.5], ...'qwertyuiop[]\\'.split('').map((k) => [k, 1])] },
+    { h: 1, keys: [['search', 1.75], ...'asdfghjkl;\''.split('').map((k) => [k, 1]), ['enter', 1.75]] },
+    { h: 1, keys: [['shift', 2.25], ...'zxcvbnm,./'.split('').map((k) => [k, 1]), ['shift', 2.25]] },
+  ],
+  mac: [
+    fnRow(['esc', ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`), ''], 1.5),
+    { h: 1, keys: [['`', 1], ...'1234567890-='.split('').map((k) => [k, 1]), ['delete', 1.5]] },
+    { h: 1, keys: [['tab', 1.5], ...'qwertyuiop[]\\'.split('').map((k) => [k, 1])] },
+    { h: 1, keys: [['caps lock', 1.8], ...'asdfghjkl;\''.split('').map((k) => [k, 1]), ['return', 1.7]] },
+    { h: 1, keys: [['shift', 2.3], ...'zxcvbnm,./'.split('').map((k) => [k, 1]), ['shift', 2.2]] },
+  ],
+};
 
-function drawChromebook(slot, g) {
-  const L = g.laptop;
+// The keyboard deck seen from the front, coming toward you: each row is a little wider and a little taller than
+// the one before, so the sides spread apart as they come down (they meet at a point above the screen, not below).
+// Drawn as SVG so the shape is exact and doesn't depend on CSS 3D.
+function deckSvg(F, lidW) {
+  const D = F.deck;
+  const P = D.pitch;
+  const rows = DECK_ROWS[D.rows];
+  const squash = 0.36;          // how flat the deck looks: depth on screen per point of real depth
+  const spread = 0.0007;        // how much wider per point of depth
+  const margin = 0.45 * P;      // from the hinge to the first row
+  const depth = margin + rows.reduce((a, r) => a + r.h * P, 0) + 0.4 * P;
+  const grow = (z) => 1 + spread * z;
+  const X = (x, z) => lidW / 2 + (x - lidW / 2) * grow(z);
+  const Y = (z) => squash * z * (1 + spread * z / 2);
+  const W = Math.ceil(lidW * grow(depth));
+  const off = (W - lidW) / 2;
+  const pt = (x, z) => `${(X(x, z) + off).toFixed(1)},${Y(z).toFixed(1)}`;
+  const parts = [`<polygon points="${pt(0, 0)} ${pt(lidW, 0)} ${pt(lidW, depth)} ${pt(0, depth)}" fill="${D.color}" stroke="${D.color}" stroke-width="10" stroke-linejoin="round"/>`,
+    `<line x1="${off}" y1="1" x2="${off + lidW}" y2="1" stroke="rgba(255,255,255,.12)" stroke-width="2"/>`];
+  const kbW = 14.5 * P;
+  const gap = 0.16 * P;
+  let z = margin;
+  for (const row of rows) {
+    const rh = row.h * P;
+    let x = (lidW - kbW) / 2;
+    for (const [k, w] of row.keys) {
+      const kw = w * P;
+      const x0 = x + gap / 2, x1 = x + kw - gap / 2, z0 = z + gap / 2, z1 = z + rh - gap / 2;
+      parts.push(`<polygon points="${pt(x0, z0)} ${pt(x1, z0)} ${pt(x1, z1)} ${pt(x0, z1)}" fill="${D.key}" stroke="${D.key}" stroke-width="7" stroke-linejoin="round"/>`);
+      if (k) {
+        const zc = z0 + 0.32 * (z1 - z0);
+        const fs = (k.length > 1 ? 0.17 : 0.22) * P * grow(zc);
+        parts.push(`<text x="${(X(x0 + 0.14 * P, zc) + off).toFixed(1)}" y="${Y(zc).toFixed(1)}" font-size="${fs.toFixed(1)}" fill="${D.legend}" transform="scale(1 1)" dominant-baseline="middle">${esc(k)}</text>`);
+      }
+      x += kw;
+    }
+    z += rh;
+  }
+  return { svg: `<svg width="${W}" height="${Math.ceil(Y(depth))}" viewBox="0 0 ${W} ${Math.ceil(Y(depth))}" font-family="system-ui, sans-serif">${parts.join('')}</svg>`, off };
+}
+
+function drawComputer(slot, g) {
+  const F = g.frame;
   const s = g.s;
+  const d = F.display;
   const app = currentApp();
   const url = currentUrl() || '';
   const host = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
-  const d = L.display;
-  const shelfY = L.bezel.t + d.h - L.shelf;
-  const pitch = L.key;
-  const kbW = 14.5 * pitch;
-  let y = 64;
-  const keys = [];
-  for (const row of CB_ROWS) {
-    const rowH = row.h * pitch;
-    let x = (g.lidW - kbW) / 2;
-    for (const [k, w] of row.keys) {
-      const kw = w * pitch;
-      keys.push(`<i style="left:${x + 8}px;top:${y + 8}px;width:${kw - 16}px;height:${rowH - 16}px"><b>${esc(k)}</b></i>`);
-      x += kw;
-    }
-    y += rowH;
-  }
+  const title = esc(slot.title || app.name);
   const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
+  const dx = F.bezel.x, dy = F.bezel.t;
+  const mac = F.chrome === 'mac';
+
+  const desk = mac
+    ? `<div class="pc-menubar" style="left:${dx}px;top:${dy}px;width:${d.w}px;height:${F.menu}px">
+         <span class="pc-apple"></span><b>Chrome</b><span>File</span><span>Edit</span><span>View</span><span>History</span><span>Window</span>
+         <span class="pc-right"><i></i><i></i>${time}</span></div>
+       ${F.notch ? `<span class="pc-notch" style="left:${dx + d.w / 2 - F.notch.w / 2}px;top:${dy}px;width:${F.notch.w}px;height:${F.notch.h}px"></span>` : ''}
+       <div class="pc-dock" style="left:${dx + d.w / 2 - 330}px;top:${dy + d.h - F.bottom + 6}px;width:660px;height:${F.bottom - 12}px">${'<i></i>'.repeat(9)}</div>`
+    : `<div class="cb-shelf" style="left:${dx}px;top:${dy + d.h - F.bottom}px;width:${d.w}px;height:${F.bottom}px">
+         <span class="cb-launcher"></span><span class="cb-apps"><i class="chrome"></i><i></i><i></i><i></i></span><span class="cb-tray">${time}<i></i><i></i></span></div>`;
+
+  const win = mac
+    ? `<div class="pc-win" style="left:${g.winX}px;top:${g.winY}px;width:${s.w}px;height:${s.h + F.top}px">
+         <div class="win-bar" style="height:${F.top}px"><span class="lights"><i></i><i></i><i></i></span><span class="win-title">${title}</span></div></div>`
+    : `<div class="cb-win" style="left:${g.winX}px;top:${g.winY}px;width:${s.w}px;height:${s.h + F.top}px">
+         <div class="cb-tabs" style="height:34px"><span class="cb-tab"><i></i>${title}</span><span class="cb-plus">+</span></div>
+         <div class="cb-bar" style="height:${F.top - 34}px"><span class="cb-nav">←</span><span class="cb-nav">→</span><span class="cb-nav">⟳</span><span class="cb-omni">${esc(host)}</span></div></div>`;
+
+  let below = '';
+  if (F.deck) {
+    const deck = deckSvg(F, g.lidW);
+    below = `<div class="pc-hinge" style="left:${g.lidW * 0.06}px;top:${g.lidH - 2}px;width:${g.lidW * 0.88}px"></div>
+      <div class="pc-deck" style="left:${-deck.off}px;top:${g.lidH + 8}px;height:${F.deck.height}px">${deck.svg}</div>`;
+  } else if (F.stand) {
+    below = `<div class="pc-stand" style="left:${g.lidW / 2 - F.stand.w / 2}px;top:${g.lidH}px;width:${F.stand.w}px;height:${F.stand.h}px"></div>`;
+  }
+
   const html = `
-    <div class="cb-lid" style="width:${g.lidW}px;height:${g.lidH}px;border-radius:${L.lidR}px ${L.lidR}px 14px 14px">
-      <span class="cb-cam" style="left:${g.lidW / 2 - 7}px;top:${L.bezel.t / 2 - 7}px"></span>
-      <div class="cb-display" style="left:${L.bezel.x}px;top:${L.bezel.t}px;width:${d.w}px;height:${d.h}px"></div>
-      <div class="cb-shelf" style="left:${L.bezel.x}px;top:${shelfY}px;width:${d.w}px;height:${L.shelf}px">
-        <span class="cb-launcher"></span>
-        <span class="cb-apps"><i class="chrome"></i><i></i><i></i><i></i></span>
-        <span class="cb-tray">${time}<i></i><i></i></span>
-      </div>
-      <div class="cb-win" style="left:${g.winX}px;top:${g.winY}px;width:${s.w}px;height:${s.h + L.topUi}px">
-        <div class="cb-tabs" style="height:34px"><span class="cb-tab"><i></i>${esc(slot.title || app.name)}</span><span class="cb-plus">+</span></div>
-        <div class="cb-bar" style="height:${L.topUi - 34}px"><span class="cb-nav">←</span><span class="cb-nav">→</span><span class="cb-nav">⟳</span><span class="cb-omni">${esc(host)}</span></div>
-      </div>
-      <span class="cb-brand" style="left:${g.lidW / 2 - 60}px;top:${L.bezel.t + d.h + L.bezel.b / 2 - 10}px">chromebook</span>
-    </div>
-    <div class="cb-hinge" style="left:${L.bezel.x * 0.6}px;top:${g.lidH}px;width:${g.lidW - L.bezel.x * 1.2}px"></div>
-    <div class="cb-deck" style="left:${-g.lidW * 0.25}px;top:${g.lidH + 10}px;width:${g.lidW * 1.5}px;height:${L.deck}px">
-      <div class="cb-deck-3d" style="left:${g.lidW * 0.25}px;width:${g.lidW}px;height:${y + 120}px">${keys.join('')}</div>
-    </div>`;
+    <div class="pc-lid${F.edge ? ' edge' : ''}" style="width:${g.lidW}px;height:${g.lidH}px;border-radius:${F.lidR}px ${F.lidR}px ${F.deck ? 14 : F.lidR}px ${F.deck ? 14 : F.lidR}px;--body:${F.body}">
+      ${F.camera ? `<span class="pc-cam" style="left:${g.lidW / 2 - 6}px;top:${dy / 2 - 6}px"></span>` : ''}
+      <div class="pc-display ${mac ? 'mac' : 'cros'}" style="left:${dx}px;top:${dy}px;width:${d.w}px;height:${d.h}px;border-radius:${F.dispR}px ${F.dispR}px 0 0"></div>
+      ${desk}${win}
+      ${F.brand ? `<span class="pc-brand" style="left:0;width:${g.lidW}px;top:${dy + d.h + F.bezel.b / 2 - 10}px">${F.brand}</span>` : ''}
+    </div>${below}`;
   let el = slot.device.querySelector('.cb');
   if (!el) { el = h('div', { class: 'cb', 'aria-hidden': 'true' }); slot.device.prepend(el); }
   el.innerHTML = html;
@@ -492,7 +546,7 @@ function addGrips(u) {
 function placeGrips(u, g) {
   const grips = u.slots[0].device.querySelectorAll('.grip');
   grips.forEach((el) => {
-    if (!g.laptop) { el.style.cssText = ''; return; }
+    if (!g.frame) { el.style.cssText = ''; return; }
     const right = g.scrX + g.s.w, bottom = g.scrY + g.s.h, top = g.winY;
     if (el.classList.contains('e')) Object.assign(el.style, { left: `${right - 9}px`, right: 'auto', top: `${top}px`, height: `${bottom - top}px`, bottom: 'auto' });
     if (el.classList.contains('s')) Object.assign(el.style, { left: `${g.winX}px`, width: `${g.s.w}px`, top: `${bottom - 9}px`, bottom: 'auto' });
@@ -1545,6 +1599,9 @@ function viewMenu(anchor) {
       { label: 'Screens follow each other', desc: 'When Mirror is off: navigate on one, the rest go too', on: state.follow, run: () => set({ follow: !state.follow }) },
       { label: 'Scroll together', desc: 'When Mirror is off', on: state.scrollSync, run: () => set({ scrollSync: !state.scrollSync }) },
       ...(EXT < EXT_WANT ? [{ label: `Update the Mado extension (you have ${EXT})`, run: showExtensionSheet }] : []),
+      { label: 'Check for a new Mado', desc: BUILD ? `Running ${BUILD.version} (${BUILD.sha})` : `Running ${VERSION}`, run: () => checkForUpdate(true) },
+      { label: 'Reload Mado', hint: '⌘R', run: reloadMado },
+      { label: "What's new", run: showNews },
       ...(EXT >= '0.3.0' ? [{ label: 'Reload the Mado extension', desc: 'After replacing its files with a newer version', run: async () => { await callExt('reload'); toast('Extension reloaded. Reloading Mado...'); setTimeout(() => location.reload(), 900); } }] : []),
     ] : [{ label: 'Install the Mado extension', desc: 'Mirror, layout checks and phone identity, with no changes to your apps', run: showExtensionSheet }]),
     '-',
@@ -1821,6 +1878,72 @@ function showNote(text) {
   clearTimeout(noteTimer);
   if (text) noteTimer = setTimeout(() => { n.hidden = true; }, 9000);
 }
+
+// ---------- Updates: tell Blair when a newer Mado is live, and what changed ----------
+// Every deploy writes build.json (version, commit, message). Mado checks it on focus and every few minutes;
+// when the commit differs from the one it started with, a bar offers What's new and Reload.
+
+let BUILD = null;
+let seenBuild = null;
+let dismissedSha = sessionStorage.getItem('mado.updateLater') || '';
+
+async function fetchBuild() {
+  try {
+    const r = await fetch(`build.json?t=${Date.now()}`, { cache: 'no-store' });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
+async function checkForUpdate(manual = false) {
+  const b = await fetchBuild();
+  if (!b) { if (manual) toast('Could not check for updates right now'); return; }
+  if (!BUILD) { BUILD = b; if (manual) toast(`You have the latest Mado (${b.version})`); return; }
+  if (b.sha === BUILD.sha) { if (manual) toast(`You have the latest Mado (${b.version})`); return; }
+  seenBuild = b;
+  if (!manual && dismissedSha === b.sha) return;
+  $('#update-title').textContent = b.version !== BUILD.version ? `Mado ${b.version} is ready` : 'A new Mado is ready';
+  $('#update-what').textContent = b.message ? b.message.replace(/\.$/, '') + '.' : '';
+  $('#update').hidden = false;
+}
+
+function reloadMado() {
+  navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
+  location.reload();
+}
+
+// The changelog sections newer than the version this window is running, Unreleased included.
+async function showNews() {
+  let md = '';
+  try { md = await (await fetch(`CHANGELOG.md?t=${Date.now()}`, { cache: 'no-store' })).text(); } catch {}
+  const sections = md.split(/^## /m).slice(1);
+  const mine = (BUILD && BUILD.version) || VERSION;
+  const fresh = [];
+  for (const sec of sections) {
+    if (sec.startsWith(`v${mine} `)) break;
+    fresh.push(sec);
+  }
+  const inline = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  const html = (fresh.length ? fresh : sections.slice(0, 1)).map((sec) => {
+    const [head, ...lines] = sec.trim().split('\n');
+    const items = lines.filter((l) => l.startsWith('- ')).map((l) => `<li>${inline(l.slice(2))}</li>`).join('');
+    return `<h3>${inline(head.replace(/ · /g, ', '))}</h3><ul>${items}</ul>`;
+  }).join('');
+  $('#news-sub').textContent = seenBuild ? `You're on ${mine}. Reload to get ${seenBuild.version}${seenBuild.sha ? ` (${seenBuild.sha})` : ''}.` : `You're on ${mine}.`;
+  $('#news-body').innerHTML = html || '<p>No notes for this update.</p>';
+  $('#news-dialog').showModal();
+}
+
+$('#update-reload').addEventListener('click', reloadMado);
+$('#update-news').addEventListener('click', showNews);
+$('#update-later').addEventListener('click', () => {
+  $('#update').hidden = true;
+  if (seenBuild) { dismissedSha = seenBuild.sha; sessionStorage.setItem('mado.updateLater', dismissedSha); }
+});
+$('#news-dialog').addEventListener('close', () => { if ($('#news-dialog').returnValue === 'reload') reloadMado(); });
+checkForUpdate();
+setInterval(() => { if (document.visibilityState === 'visible') checkForUpdate(); }, 3 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
+window.addEventListener('focus', () => checkForUpdate());
 
 // ---------- Wiring ----------
 
