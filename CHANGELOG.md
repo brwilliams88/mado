@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.3 · 2026-12-01 · The Duo folds like the real phone
+
+- Fold and Unfold in the Fold lab now play a 3D fold of the iPhone Duo: two halves with real thickness, titanium edges and rounded corners, a crisp picture of the live screen split across them, light and a sheen moving over the glass as the half swings toward you, and a slight camera tilt so you feel the depth.
+- Closing: the inner screen switches off in the last few degrees, the cover glows awake as it shuts, and the phone settles exactly where the live cover app then fades up. Opening plays it backwards: the cover sleeps, the phone opens, and the inner screen comes on part way.
+- Held in portrait, the inner screen folds top over bottom like the real hinge, and the shut phone turns upright before the cover wakes.
+- The phone is always drawn at the size Mado shows next, so nothing jumps at the end. Reduced motion skips straight to the result.
+
 ## v0.4.2 · 2026-11-30 · Real computers and update notices
 
 - The Mac window now sits on a MacBook Pro 14 (menu bar with the notch, Dock, keyboard) when it fits on that screen, and on a Studio Display with its stand for bigger windows. Both are drawn to scale.

@@ -308,15 +308,6 @@ body:not(.show-status) .status { display: none; }
 .fold-ctl .fold-note { grid-column: 1 / -1; color: var(--text-3); font-size: 11.5px; text-align: center; }
 .fold-shade { position: absolute; pointer-events: none; z-index: 1; transition: background .2s; }
 .slot .device { perspective: 2400px; }
-.flap { position: absolute; z-index: 4; transform-style: preserve-3d; pointer-events: none; }
-.flap.v { transform-origin: 0 50%; }
-.flap.h { transform-origin: 50% 0; }
-.flap .face { position: absolute; inset: 0; backface-visibility: hidden; }
-.flap .front { background: linear-gradient(90deg, #2C3A6A, #1A2448); box-shadow: inset 0 0 40px rgba(0, 0, 0, .35); }
-.flap.v .back { transform: rotateY(180deg); }
-.flap.h .back { transform: rotateX(180deg); }
-.flap .back { background: linear-gradient(135deg, #3A3C45, #22232A); border-radius: 12px; }
-.flap .back .cam { position: absolute; top: 18px; right: 18px; width: 64px; height: 64px; border-radius: 18px; background: #18191E; box-shadow: inset 0 0 0 2px #444650; }
 
 /* ---------- Menus, sheets, toast ---------- */
 
@@ -577,3 +568,46 @@ body:has(.shots:not([hidden])) .toast { bottom: auto; top: calc(var(--tb-h) + 14
 .news h3 { margin: 14px 0 6px; font-size: 13px; color: var(--text); }
 .news ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .news code { font-size: 12px; background: var(--ink-1); padding: 1px 5px; border-radius: 4px; }
+
+/* ---------- The fold (3D layer used only while the Duo closes or opens) ---------- */
+.unit.fold-live-hidden .device { visibility: hidden; }
+.fold-fx { position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; }
+.fx-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.fx-cam { position: absolute; left: 0; top: 0; perspective: 2600px; perspective-origin: 50% 40%; }
+.fx-rig { position: relative; transform-style: preserve-3d; transform-origin: 50% 50%; }
+.fx-half { position: absolute; top: 0; left: 0; transform-style: preserve-3d; }
+.fx-face { position: absolute; left: 0; top: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.fx-face.front { background: #08090B; box-shadow: inset 0 0 0 1.5px #3E4048, inset 0 0 0 3px #0B0C0F; }
+.fx-face.back { background: linear-gradient(150deg, #4C4F58 0%, #34363D 45%, #24262C 100%); box-shadow: inset 0 0 0 1.5px #6A6D75, inset 0 0 0 4px #2A2C32; }
+.fx-glass { position: absolute; background-color: #000; background-repeat: no-repeat; overflow: hidden; }
+.fx-off { position: absolute; inset: 0; background: #000; opacity: 0; }
+.fx-sheen {
+  --sheen: -40%;
+  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(112deg, transparent calc(var(--sheen) - 24%), rgba(255, 255, 255, .16) var(--sheen), transparent calc(var(--sheen) + 24%));
+}
+.fx-shade { position: absolute; inset: 0; background: #000; opacity: 0; border-radius: inherit; pointer-events: none; }
+.fx-edge {
+  position: absolute; display: block; backface-visibility: visible;
+  background: linear-gradient(90deg, #4D5057, #A9ACB4 38%, #CDD0D6 50%, #8D9098 64%, #45474E);
+}
+.fx-edge.c { background: linear-gradient(90deg, #4D5057, #B3B6BE 45%, #7E8189); }
+.fx-camera { position: absolute; left: 34px; top: 34px; width: 150px; height: 150px; border-radius: 42px; background: #1A1B20; box-shadow: inset 0 0 0 2px #4A4D55, 0 2px 0 rgba(255, 255, 255, .06); }
+.fx-camera::before, .fx-camera::after { content: ""; position: absolute; width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #2F3A55, #07080B 65%); box-shadow: 0 0 0 4px #2A2C33; }
+.fx-camera::before { left: 18px; top: 18px; }
+.fx-camera::after { right: 18px; bottom: 18px; }
+.fx-cover { --on: 0; position: absolute; overflow: hidden; background: linear-gradient(140deg, #16171D 0%, #07080A 55%, #0D0E12 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.fx-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(125deg, rgba(255, 255, 255, .07) 0%, transparent 38%); pointer-events: none; }
+.fx-cover::before {
+  content: ""; position: absolute; inset: 0; opacity: var(--on);
+  background: radial-gradient(120% 80% at 30% 15%, #6B7FD0 0%, #2C356E 45%, #0B0F26 100%);
+}
+.fx-island { position: absolute; left: 50%; top: 14px; translate: -50% 0; width: 118px; height: 34px; border-radius: 17px; background: #000; z-index: 1; }
+.fx-hinge {
+  position: absolute; opacity: 0; border-radius: 999px; transform-origin: 50% 50%;
+  background: linear-gradient(90deg, #2A2C31, #8E9199 30%, #D2D5DB 48%, #7A7D85 66%, #24262B);
+}
+.fx-shadow {
+  position: absolute; left: 6%; top: 93%; width: 88%; height: 9%; border-radius: 50%; transform-origin: 0 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .55), transparent); filter: blur(14px);
+}
