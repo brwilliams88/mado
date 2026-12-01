@@ -449,8 +449,8 @@ function drawChromebook(slot, g) {
       <span class="cb-brand" style="left:${g.lidW / 2 - 60}px;top:${L.bezel.t + d.h + L.bezel.b / 2 - 10}px">chromebook</span>
     </div>
     <div class="cb-hinge" style="left:${L.bezel.x * 0.6}px;top:${g.lidH}px;width:${g.lidW - L.bezel.x * 1.2}px"></div>
-    <div class="cb-deck" style="top:${g.lidH + 10}px;width:${g.lidW}px;height:${L.deck}px">
-      <div class="cb-deck-3d" style="width:${g.lidW}px;height:${y + 120}px">${keys.join('')}</div>
+    <div class="cb-deck" style="left:${-g.lidW * 0.25}px;top:${g.lidH + 10}px;width:${g.lidW * 1.5}px;height:${L.deck}px">
+      <div class="cb-deck-3d" style="left:${g.lidW * 0.25}px;width:${g.lidW}px;height:${y + 120}px">${keys.join('')}</div>
     </div>`;
   let el = slot.device.querySelector('.cb');
   if (!el) { el = h('div', { class: 'cb', 'aria-hidden': 'true' }); slot.device.prepend(el); }

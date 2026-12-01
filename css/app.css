@@ -529,12 +529,12 @@ body:has(.shots:not([hidden])) .toast { bottom: auto; top: calc(var(--tb-h) + 14
 .cb-hinge { position: absolute; height: 12px; border-radius: 0 0 10px 10px; background: linear-gradient(180deg, #121316, #2A2B2F); }
 /* The deck tilts away from you and fades, so the screen stays the subject. */
 .cb-deck {
-  position: absolute; left: 0; perspective: 1500px; perspective-origin: 50% 0;
+  position: absolute; perspective: 2400px; perspective-origin: 50% 0;
   -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .7) 40%, transparent 92%);
   mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .7) 40%, transparent 92%);
 }
 .cb-deck-3d {
-  position: absolute; left: 0; top: 0; transform-origin: 50% 0; transform: rotateX(-56deg);
+  position: absolute; top: 0; transform-origin: 50% 0; transform: rotateX(54deg);
   border-radius: 14px 14px 0 0; background: linear-gradient(180deg, #2E3034, #26282C);
   box-shadow: inset 0 2px 0 #45474E;
 }

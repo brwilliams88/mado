@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Chromebook keyboard now spreads outward toward you, with a gentler tilt, like a real open laptop.
+
 ## v0.4.1 · 2026-11-30 · A real school Chromebook
 
 - The School Chromebook is drawn as the laptop it is, to scale at 135 pixels per inch: an 11.6-inch lid with a camera, the 1366 × 768 display with ChromeOS's shelf, a Chrome window with a tab and address bar, and the keyboard tilting toward you and fading out.
