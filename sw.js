@@ -1,5 +1,5 @@
 // Mado service worker: keeps Mado itself available offline. App previews always load from the network.
-const VERSION = 'mado-0.4.0';
+const VERSION = 'mado-0.4.1';
 const SHELL = ['./', 'index.html', 'measure.html', 'css/app.css', 'js/app.js', 'js/state.js', 'js/devices.js', 'js/apps.js', 'js/editor.js',
   'manifest.webmanifest', 'favicon.ico', 'icons/mark.svg', 'icons/icon-mac-192.png', 'icons/icon-full-180.png',
   'icons/app-kaimon.png', 'icons/app-okane.png', 'icons/app-storytime.png', 'icons/app-breakout.png', 'icons/app-jobhunter.png'];

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.1 · 2026-11-30 · A real school Chromebook
+
+- The School Chromebook is drawn as the laptop it is, to scale at 135 pixels per inch: an 11.6-inch lid with a camera, the 1366 × 768 display with ChromeOS's shelf, a Chrome window with a tab and address bar, and the keyboard tilting toward you and fading out.
+- The page still gets what a real one gives it: 1366 × 650 when Chrome is maximized. Window sizes stop there, with presets for maximized, snapped to half and a small window; a smaller window sits on the desktop like it would on the Chromebook.
+- Resize handles sit on the Chrome window, and the breakpoint ruler lines up with it.
+
 ## v0.4.0 · 2026-11-30 · Screenshots and Claude reviews
 
 - Review with Claude: in the screenshot tray, each set of shots has a Review button and an optional "what to focus on" box. Claude (Sonnet 5.5) looks at every screen together, with Mado's own layout checks, and answers with a short summary and up to 12 findings ranked Fix, Consider and Polish. Each finding is numbered and boxed on its screenshot; hovering a finding lights up its box. Copy for Claude Code turns the findings into a task you can paste into a coding session.

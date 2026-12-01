@@ -55,7 +55,16 @@ export const DEVICES = {
     safe: { p: { t: 24, r: 0, b: 20, l: 0 }, l: { t: 24, r: 0, b: 20, l: 0 } } },
   pixel10: { name: 'Pixel 10', short: 'Pixel', kind: 'phone', w: 412, h: 924, dpr: 2.625, ppi: 422, radius: 44, bezel: 10, punch: true,
     safe: { p: { t: 48, r: 0, b: 24, l: 0 }, l: { t: 0, r: 48, b: 24, l: 0 } } },
-  chromebook: { name: 'School Chromebook', short: 'Chromebook', kind: 'desktop', w: 1366, h: 650, dpr: 1, ppi: 135, resizable: true, minW: 320, minH: 400 },
+  // An 11.6-inch school Chromebook: 1366 × 768 at 135 ppi. Chrome's tabs and toolbar (70) and the ChromeOS shelf (48)
+  // leave a maximized window 1366 × 650. The lid and keyboard are drawn to the same scale (1 point = 1/135 inch).
+  chromebook: { name: 'School Chromebook', short: 'Chromebook', kind: 'desktop', frame: 'chromebook', w: 1366, h: 650, dpr: 1, ppi: 135,
+    resizable: true, minW: 320, minH: 400, maxW: 1366, maxH: 650,
+    laptop: { display: { w: 1366, h: 768 }, topUi: 70, shelf: 48, bezel: { x: 84, t: 112, b: 100 }, lidR: 40, deck: 250, key: 101 },
+    presets: [
+      { label: 'Maximized', w: 1366, h: 650 },
+      { label: 'Snapped to half', w: 683, h: 650 },
+      { label: 'Small window', w: 1024, h: 600 },
+    ] },
 };
 
 export const SHELF = ['iphone17pro', 'ipadmini', 'duo', 'mac'];

@@ -9,7 +9,7 @@ import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathF
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.4.1';
 const EXT_WANT = '0.4.0';   // the extension version this Mado expects
 
 // The Mado extension announces itself before this module runs. Without it Mado is a viewer;
@@ -70,6 +70,15 @@ function shown() {
 function geometry(view, which) {
   const dev = DEVICES[view.d];
   const s = screenOf(view, which);
+  if (dev.frame === 'chromebook') {
+    // The lid and display stay their real size; the Chrome window sits top-left on the display, maximized by default.
+    const L = dev.laptop;
+    const lidW = L.display.w + 2 * L.bezel.x;
+    const lidH = L.display.h + L.bezel.t + L.bezel.b;
+    const winX = L.bezel.x;
+    const winY = L.bezel.t;
+    return { s, laptop: L, lidW, lidH, winX, winY, devW: lidW, devH: lidH + L.deck, scrX: winX, scrY: winY + L.topUi, r: 0, outerR: 0 };
+  }
   if (dev.kind === 'desktop') {
     return { s, devW: s.w, devH: s.h + WIN_BAR, scrX: 0, scrY: WIN_BAR, r: 0, outerR: 10 };
   }
@@ -314,7 +323,10 @@ function updateUnit(u, url) {
 
   if (dev.kind === 'desktop') {
     drawRuler(u, view, u.slots[0].scale);
+    const g0 = geometry(view, u.slots[0].which);
+    u.ruler.style.marginLeft = dev.frame ? `${g0.scrX * u.slots[0].scale}px` : '';
     addGrips(u);
+    placeGrips(u, g0);
   } else {
     u.ruler.hidden = true;
     u.slots.forEach((sl) => sl.device.querySelectorAll('.grip').forEach((g) => g.remove()));
@@ -329,6 +341,14 @@ function updateUnit(u, url) {
 function drawOverlay(slot, view, g) {
   const dev = DEVICES[view.d];
   const s = g.s;
+  if (dev.frame === 'chromebook') {
+    slot.overlay.innerHTML = '';
+    slot.device.querySelector('.win-bar')?.remove();
+    drawChromebook(slot, g);
+    return;
+  }
+  slot.device.querySelector('.cb')?.remove();
+  slot.device.classList.remove('cb-device');
   if (dev.kind === 'desktop') {
     slot.overlay.innerHTML = '';
     const bar = slot.device.querySelector('.win-bar') || h('div', { class: 'win-bar' });
@@ -379,6 +399,65 @@ function drawOverlay(slot, view, g) {
 
 // ---------- Mac window: breakpoint ruler and resize grips ----------
 
+// ---------- Chromebook: lid, ChromeOS display and a keyboard deck that fades out, all at 135 ppi ----------
+
+const CB_ROWS = [
+  // [legend, width in keys]; the function row is shorter than the rest
+  { h: 0.62, keys: [['esc', 1.25], ['←', 1], ['→', 1], ['↻', 1], ['⤢', 1], ['⧉', 1], ['◌', 1], ['○', 1], ['×', 1], ['−', 1], ['+', 1], ['⏻', 1.25]].map(([k, w]) => [k, w * 14.5 / 13.5]) },
+  { h: 1, keys: [['`', 1], ['1', 1], ['2', 1], ['3', 1], ['4', 1], ['5', 1], ['6', 1], ['7', 1], ['8', 1], ['9', 1], ['0', 1], ['-', 1], ['=', 1], ['backspace', 1.5]] },
+  { h: 1, keys: [['tab', 1.5], ['q', 1], ['w', 1], ['e', 1], ['r', 1], ['t', 1], ['y', 1], ['u', 1], ['i', 1], ['o', 1], ['p', 1], ['[', 1], [']', 1], ['\\', 1]] },
+  { h: 1, keys: [['search', 1.75], ['a', 1], ['s', 1], ['d', 1], ['f', 1], ['g', 1], ['h', 1], ['j', 1], ['k', 1], ['l', 1], [';', 1], ["'", 1], ['enter', 1.75]] },
+  { h: 1, keys: [['shift', 2.25], ['z', 1], ['x', 1], ['c', 1], ['v', 1], ['b', 1], ['n', 1], ['m', 1], [',', 1], ['.', 1], ['/', 1], ['shift', 2.25]] },
+];
+
+function drawChromebook(slot, g) {
+  const L = g.laptop;
+  const s = g.s;
+  const app = currentApp();
+  const url = currentUrl() || '';
+  const host = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const d = L.display;
+  const shelfY = L.bezel.t + d.h - L.shelf;
+  const pitch = L.key;
+  const kbW = 14.5 * pitch;
+  let y = 64;
+  const keys = [];
+  for (const row of CB_ROWS) {
+    const rowH = row.h * pitch;
+    let x = (g.lidW - kbW) / 2;
+    for (const [k, w] of row.keys) {
+      const kw = w * pitch;
+      keys.push(`<i style="left:${x + 8}px;top:${y + 8}px;width:${kw - 16}px;height:${rowH - 16}px"><b>${esc(k)}</b></i>`);
+      x += kw;
+    }
+    y += rowH;
+  }
+  const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
+  const html = `
+    <div class="cb-lid" style="width:${g.lidW}px;height:${g.lidH}px;border-radius:${L.lidR}px ${L.lidR}px 14px 14px">
+      <span class="cb-cam" style="left:${g.lidW / 2 - 7}px;top:${L.bezel.t / 2 - 7}px"></span>
+      <div class="cb-display" style="left:${L.bezel.x}px;top:${L.bezel.t}px;width:${d.w}px;height:${d.h}px"></div>
+      <div class="cb-shelf" style="left:${L.bezel.x}px;top:${shelfY}px;width:${d.w}px;height:${L.shelf}px">
+        <span class="cb-launcher"></span>
+        <span class="cb-apps"><i class="chrome"></i><i></i><i></i><i></i></span>
+        <span class="cb-tray">${time}<i></i><i></i></span>
+      </div>
+      <div class="cb-win" style="left:${g.winX}px;top:${g.winY}px;width:${s.w}px;height:${s.h + L.topUi}px">
+        <div class="cb-tabs" style="height:34px"><span class="cb-tab"><i></i>${esc(slot.title || app.name)}</span><span class="cb-plus">+</span></div>
+        <div class="cb-bar" style="height:${L.topUi - 34}px"><span class="cb-nav">←</span><span class="cb-nav">→</span><span class="cb-nav">⟳</span><span class="cb-omni">${esc(host)}</span></div>
+      </div>
+      <span class="cb-brand" style="left:${g.lidW / 2 - 60}px;top:${L.bezel.t + d.h + L.bezel.b / 2 - 10}px">chromebook</span>
+    </div>
+    <div class="cb-hinge" style="left:${L.bezel.x * 0.6}px;top:${g.lidH}px;width:${g.lidW - L.bezel.x * 1.2}px"></div>
+    <div class="cb-deck" style="top:${g.lidH + 10}px;width:${g.lidW}px;height:${L.deck}px">
+      <div class="cb-deck-3d" style="width:${g.lidW}px;height:${y + 120}px">${keys.join('')}</div>
+    </div>`;
+  let el = slot.device.querySelector('.cb');
+  if (!el) { el = h('div', { class: 'cb', 'aria-hidden': 'true' }); slot.device.prepend(el); }
+  el.innerHTML = html;
+  slot.device.classList.add('cb-device');
+}
+
 function drawRuler(u, view, sc) {
   const app = currentApp();
   const bps = (app.breakpoints || []).filter((b) => b > 0).sort((a, b) => a - b);
@@ -408,6 +487,19 @@ function addGrips(u) {
   }
 }
 
+// Grips sit on the window's own edges. For a plain desktop window that is the device box; on the Chromebook
+// it is the Chrome window inside the lid.
+function placeGrips(u, g) {
+  const grips = u.slots[0].device.querySelectorAll('.grip');
+  grips.forEach((el) => {
+    if (!g.laptop) { el.style.cssText = ''; return; }
+    const right = g.scrX + g.s.w, bottom = g.scrY + g.s.h, top = g.winY;
+    if (el.classList.contains('e')) Object.assign(el.style, { left: `${right - 9}px`, right: 'auto', top: `${top}px`, height: `${bottom - top}px`, bottom: 'auto' });
+    if (el.classList.contains('s')) Object.assign(el.style, { left: `${g.winX}px`, width: `${g.s.w}px`, top: `${bottom - 9}px`, bottom: 'auto' });
+    if (el.classList.contains('se')) Object.assign(el.style, { left: `${right - 14}px`, top: `${bottom - 14}px`, right: 'auto', bottom: 'auto' });
+  });
+}
+
 function startResize(e, u, dir) {
   e.preventDefault();
   const grip = e.currentTarget;
@@ -421,8 +513,8 @@ function startResize(e, u, dir) {
   document.body.classList.add('dragging');
   u.el.style.translate = '0 0';
   const move = (ev) => {
-    const w = Math.round(Math.max(dev.minW, Math.min(3840, start.w + (dir !== 's' ? (ev.clientX - start.x) / sc : 0))));
-    const hh = Math.round(Math.max(dev.minH, Math.min(2400, start.h + (dir !== 'e' ? (ev.clientY - start.y) / sc : 0))));
+    const w = Math.round(Math.max(dev.minW, Math.min(dev.maxW || 3840, start.w + (dir !== 's' ? (ev.clientX - start.x) / sc : 0))));
+    const hh = Math.round(Math.max(dev.minH, Math.min(dev.maxH || 2400, start.h + (dir !== 'e' ? (ev.clientY - start.y) / sc : 0))));
     view.w = w; view.h = hh;
     u.el.style.translate = '0 0';
     updateUnit(u, currentUrl());
@@ -1474,7 +1566,7 @@ function sizeMenu(u, anchor) {
     '-', { label: 'Type a size', run: () => {
       const v = prompt('Width × height', `${cur.w} x ${cur.h}`);
       const m = v && v.match(/(\d+)\D+(\d+)/);
-      if (m) { view.w = Math.max(dev.minW, +m[1]); view.h = Math.max(dev.minH, +m[2]); save(); render(); }
+      if (m) { view.w = Math.min(dev.maxW || 3840, Math.max(dev.minW, +m[1])); view.h = Math.min(dev.maxH || 2400, Math.max(dev.minH, +m[2])); save(); render(); }
     } },
   ], { align: 'center', above: true });
 }
