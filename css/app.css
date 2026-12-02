@@ -323,6 +323,7 @@ body.shooting .shoji { visibility: hidden; }
   padding: 20px 22px 18px; border: 1px solid var(--ink-4); border-radius: var(--r-3); background-color: var(--ink-1); background-image: var(--fiber, none);
   box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
 }
+.closed-card .ink { margin: 0 auto 14px; opacity: .75; }
 .closed-card h2 { margin: 0 0 8px; font: 600 20px/26px var(--mincho); color: var(--text); }
 .closed-card p { margin: 0 0 16px; color: var(--text-2); overflow-wrap: anywhere; }
 .closed-card .acts { display: flex; justify-content: flex-end; gap: 8px; }
@@ -584,6 +585,14 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: v
 
 .empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 40px; }
 .empty .glyph { width: 56px; height: 56px; color: var(--text-3); margin-bottom: 6px; }
+/* Ink drawings: brushed in sumi, shipped as transparent masks so they take any token color */
+.ink { display: block; flex: none; background: var(--ink-color, var(--text-3)); -webkit-mask: var(--ink) center / contain no-repeat; mask: var(--ink) center / contain no-repeat; }
+.ink-room { --ink: url("../ink/room.webp"); width: 176px; aspect-ratio: 520 / 515; }
+.ink-shoji { --ink: url("../ink/shoji.webp"); width: 112px; aspect-ratio: 520 / 420; }
+.ink-window { --ink: url("../ink/window.webp"); width: 132px; aspect-ratio: 520 / 512; }
+.ink-devices { --ink: url("../ink/devices.webp"); width: 200px; aspect-ratio: 520 / 331; }
+.ink-tools { --ink: url("../ink/tools.webp"); width: 188px; aspect-ratio: 520 / 352; }
+.empty .ink { margin-bottom: 8px; opacity: .8; }
 .empty-title { margin: 0; font: 600 28px/36px var(--mincho); color: var(--text); }
 .empty-body { margin: 0 0 8px; color: var(--text-2); max-width: 44ch; }
 
@@ -598,6 +607,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: v
   padding: 22px 24px 18px; border-radius: var(--r-1); background-color: var(--washi); color: var(--sumi-2);
   box-shadow: 0 24px 64px rgba(0, 0, 0, .55); animation: toast-in 200ms var(--ease-door);
 }
+.welcome .ink { --ink-color: var(--sumi); margin: 4px auto 6px; opacity: .85; }
 .welcome h2 { margin: 12px 0 8px; font: 600 28px/36px var(--mincho); color: var(--sumi); }
 .welcome h2 .kanji { color: var(--sumi-2); }
 .welcome p { margin: 0 0 20px; font: 400 15px/24px var(--sans); color: var(--sumi-2); }

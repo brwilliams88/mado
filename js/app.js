@@ -2197,6 +2197,7 @@ function paintClosed() {
   const canLive = !state.adhoc && currentSource() !== 'live' && !!app.sources.live;
   card.innerHTML = '';
   card.append(
+    h('i', { class: 'ink ink-shoji', 'aria-hidden': 'true' }),
     h('h2', {}, 'The window is closed'),
     h('p', {}, `Your dev server at ${currentUrl()} is not answering. Start it, then reload.`),
     h('div', { class: 'acts' },
@@ -2420,9 +2421,9 @@ if (EXT && EXT < EXT_WANT) setTimeout(() => showNote(`Your Mado extension is ${E
 
 // ---------- First run: three cards of lit washi, shown once and never again ----------
 const WELCOME = [
-  { title: 'Welcome to Mado 窓', body: 'Mado means window. This one looks into the apps you build. Pick an app up top and it shows up in the room.', next: 'Next' },
-  { title: 'Set out some devices', body: 'The shelf holds the phone, the iPad mini, the Duo, the Mac and the Chromebook. Choose One to focus on a single screen, or Many to see them side by side.', next: 'Next' },
-  { title: 'Then look closer', body: 'Mirror makes every screen follow the one you tap. Checks marks layout problems. Shoot takes screenshots, and Claude can review them for you.', next: 'Open the window' },
+  { ink: 'window', title: 'Welcome to Mado 窓', body: 'Mado means window. This one looks into the apps you build. Pick an app up top and it shows up in the room.', next: 'Next' },
+  { ink: 'devices', title: 'Set out some devices', body: 'The shelf holds the phone, the iPad mini, the Duo, the Mac and the Chromebook. Choose One to focus on a single screen, or Many to see them side by side.', next: 'Next' },
+  { ink: 'tools', title: 'Then look closer', body: 'Mirror makes every screen follow the one you tap. Checks marks layout problems. Shoot takes screenshots, and Claude can review them for you.', next: 'Open the window' },
 ];
 function firstRun() {
   try { if (localStorage.getItem('mado.welcomed')) return; } catch { return; }
@@ -2437,7 +2438,7 @@ function firstRun() {
     const title = h('h2', { id: 'welcome-title' });
     const kanji = c.title.match(/^(.*?)\s*(窓)$/);
     if (kanji) title.append(kanji[1], ' ', h('span', { class: 'kanji', lang: 'ja' }, kanji[2])); else title.textContent = c.title;
-    card.append(steps, title, h('p', {}, c.body), h('div', { class: 'welcome-acts' },
+    card.append(steps, h('i', { class: `ink ink-${c.ink}`, 'aria-hidden': 'true' }), title, h('p', {}, c.body), h('div', { class: 'welcome-acts' },
       i < 2 ? h('button', { class: 'welcome-skip', onclick: done }, 'Skip') : h('span'), next));
     next.focus({ preventScroll: true });
   };
