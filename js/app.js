@@ -4,7 +4,7 @@
 // devices, so switching from iPhone to iPad resizes the running app the way rotating a real
 // device does. In Many mode every view keeps its own frame.
 
-import { DEVICES, SHELF, MORE, SETS, screensOf, screenOf, ptPerInch, foldState, HINGE_CLOSED , frameOf } from './devices.js';
+import { DEVICES, SHELF, MORE, SETS, screensOf, screenOf, ptPerInch, foldState, HINGE_CLOSED , frameOf, applyDevicePrefs } from './devices.js';
 import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathFrom, DISPLAYS, resetAll } from './state.js';
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
@@ -2403,6 +2403,15 @@ document.addEventListener('keydown', (e) => {
 
 new ResizeObserver(() => { if (!frozenScale) render({ animate: false }); }).observe($('#stage'));
 window.addEventListener('mado:apps-changed', () => render());
+// Settings > Devices: re-apply the chosen models, keep Mac windows inside the chosen display, redraw.
+function applyDevices() {
+  applyDevicePrefs(state.devicePrefs);
+  document.documentElement.dataset.textures = state.textures === false ? 'off' : 'on';
+  const mac = DEVICES.mac;
+  for (const v of state.views) if (v.d === 'mac' && v.w) { v.w = Math.min(v.w, mac.maxW || v.w); v.h = Math.min(v.h, mac.maxH || v.h); }
+}
+window.addEventListener('mado:devices-changed', () => { applyDevices(); save(); render({ animate: true }); });
+window.addEventListener('mado:segs', () => requestAnimationFrame(() => slideSegs($('#apps-dialog'))));
 // A pasted Mado link changes the hash: start fresh from it.
 window.addEventListener('hashchange', () => location.reload());
 
@@ -2411,6 +2420,7 @@ window.addEventListener('hashchange', () => location.reload());
   const preset = SETS.find((x) => x.id === want);
   if (preset) applySet(preset);
 }
+applyDevices();
 render({ animate: false });
 save();
 if (EXT && EXT < EXT_WANT) setTimeout(() => showNote(`Your Mado extension is ${EXT}; this Mado works best with ${EXT_WANT}. Download the new one from Show > Install the Mado extension and reload it in chrome://extensions.`), 800);

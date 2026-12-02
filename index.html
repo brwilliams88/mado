@@ -145,15 +145,22 @@
 <dialog id="apps-dialog" class="sheet">
   <form method="dialog" class="sheet-inner" id="apps-form">
     <header class="sheet-head">
-      <h2>Apps</h2>
-      <p>Each app can load from three places. Mado keeps this list in this browser only.</p>
+      <div class="sheet-title-row">
+        <h2 id="settings-title">Settings</h2>
+        <div class="seg" id="settings-tabs" role="radiogroup" aria-label="Settings section">
+          <button type="button" role="radio" aria-checked="true" data-tab="apps">Apps</button>
+          <button type="button" role="radio" aria-checked="false" data-tab="devices">Devices</button>
+        </div>
+      </div>
+      <p id="settings-sub">Each app can load from three places. Mado keeps this list in this browser only.</p>
     </header>
-    <div class="apps-layout">
+    <div class="devices-pane" id="devices-pane" hidden></div>
+    <div class="apps-layout" id="apps-pane">
       <ul class="app-list" id="app-list"></ul>
       <div class="app-edit" id="app-edit"></div>
     </div>
     <footer class="sheet-foot">
-      <div class="foot-left">
+      <div class="foot-left" id="apps-foot">
         <button type="button" class="btn ghost" id="export-apps">Export list</button>
         <label class="btn ghost file">Import list<input type="file" id="import-apps" accept="application/json"></label>
       </div>

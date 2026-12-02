@@ -28,6 +28,8 @@ const DEFAULTS = {
   checkLevel: 'all',   // 'all' shows notes too; 'warn' shows only problems
   stage: 'dusk',       // stage background: 'dusk' | 'day' | 'grid'
   watch: true,
+  devicePrefs: {},     // shelf device -> { model, label, owner, custom: { w, h, dpr } }, set in Settings > Devices
+  textures: true,      // the faint tatami, paper and wood textures
 };
 
 export const DISPLAYS = {

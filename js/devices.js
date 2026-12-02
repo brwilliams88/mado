@@ -12,7 +12,7 @@ export const DEVICES = {
     island: true,
   },
   ipadmini: {
-    name: 'iPad mini', short: 'iPad mini', owner: 'Kai', kind: 'tablet',
+    name: 'iPad mini', short: 'iPad', owner: 'Kai', kind: 'tablet',
     w: 744, h: 1133, dpr: 2, ppi: 326, radius: 22, bezel: 20,
     safe: { p: { t: 24, r: 0, b: 20, l: 0 }, l: { t: 24, r: 0, b: 20, l: 0 } },
   },
@@ -89,8 +89,106 @@ export const FRAMES = {
   },
 };
 export function frameOf(dev, s) {
-  if (dev.frame === 'mac') return s.w <= FRAMES.macbook.maxW && s.h <= FRAMES.macbook.maxH ? FRAMES.macbook : FRAMES.studio;
+  if (dev.frame === 'mac') {
+    if (dev.macModel) return macFrame(dev.macModel);
+    return s.w <= FRAMES.macbook.maxW && s.h <= FRAMES.macbook.maxH ? FRAMES.macbook : FRAMES.studio;
+  }
   return FRAMES[dev.frame] || null;
+}
+
+// ---------- Models: each shelf device keeps its owner, but you can say which model it is ----------
+// Sizes are CSS points in portrait, worked out from Apple's pixel specs. Models that share a screen are grouped,
+// since a web app can't tell them apart. Settings > Devices picks one; "Custom size" takes any size.
+const ISLAND_SAFE = (t) => ({ p: { t, r: 0, b: 34, l: 0 }, l: { t: 20, r: t, b: 20, l: t } });
+const NOTCH_SAFE = (t) => ({ p: { t, r: 0, b: 34, l: 0 }, l: { t: 0, r: t, b: 21, l: t } });
+const TABLET_SAFE = { p: { t: 24, r: 0, b: 20, l: 0 }, l: { t: 24, r: 0, b: 20, l: 0 } };
+export const MODELS = {
+  phone: [
+    { id: 'pro-6.3', name: 'iPhone 18 Pro', also: 'iPhone 17 Pro, iPhone 17, iPhone 16 Pro', w: 402, h: 874, dpr: 3, ppi: 460, radius: 58, bezel: 11, island: true, safe: ISLAND_SAFE(62) },
+    { id: 'pro-6.9', name: 'iPhone 18 Pro Max', also: 'iPhone 17 Pro Max, iPhone 16 Pro Max', w: 440, h: 956, dpr: 3, ppi: 460, radius: 62, bezel: 11, island: true, safe: ISLAND_SAFE(62) },
+    { id: 'air', name: 'iPhone Air', also: '', w: 420, h: 912, dpr: 3, ppi: 460, radius: 60, bezel: 10, island: true, safe: { p: { t: 68, r: 0, b: 34, l: 0 }, l: { t: 20, r: 68, b: 29, l: 68 } } },
+    { id: 'gen-6.1', name: 'iPhone 16', also: 'iPhone 15, iPhone 15 Pro, iPhone 14 Pro', w: 393, h: 852, dpr: 3, ppi: 460, radius: 55, bezel: 12, island: true, safe: ISLAND_SAFE(59) },
+    { id: 'gen-6.7', name: 'iPhone 16 Plus', also: 'iPhone 15 Plus, iPhone 15 Pro Max, iPhone 14 Pro Max', w: 430, h: 932, dpr: 3, ppi: 460, radius: 55, bezel: 12, island: true, safe: ISLAND_SAFE(59) },
+    { id: 'notch-6.1', name: 'iPhone 16e', also: 'iPhone 14, iPhone 13, iPhone 13 Pro, iPhone 12', w: 390, h: 844, dpr: 3, ppi: 460, radius: 47, bezel: 12, safe: NOTCH_SAFE(47) },
+    { id: 'notch-6.7', name: 'iPhone 14 Plus', also: 'iPhone 13 Pro Max, iPhone 12 Pro Max', w: 428, h: 926, dpr: 3, ppi: 458, radius: 53, bezel: 12, safe: NOTCH_SAFE(47) },
+    { id: 'mini', name: 'iPhone 13 mini', also: 'iPhone 12 mini', w: 375, h: 812, dpr: 3, ppi: 476, radius: 44, bezel: 12, safe: NOTCH_SAFE(50) },
+    { id: 'se', name: 'iPhone SE', also: '2nd and 3rd generation', w: 375, h: 667, dpr: 2, ppi: 326, radius: 4, bezel: 14, homeButton: true, safe: { p: { t: 20, r: 0, b: 0, l: 0 }, l: { t: 0, r: 0, b: 0, l: 0 } } },
+  ],
+  tablet: [
+    { id: 'mini-a17', name: 'iPad mini (A17 Pro)', also: 'iPad mini 6th generation', w: 744, h: 1133, dpr: 2, ppi: 326, radius: 22, bezel: 20, safe: TABLET_SAFE },
+    { id: 'mini-5', name: 'iPad mini 5th generation', also: '', w: 768, h: 1024, dpr: 2, ppi: 326, radius: 4, bezel: 22, homeButton: true, safe: { p: { t: 24, r: 0, b: 0, l: 0 }, l: { t: 24, r: 0, b: 0, l: 0 } } },
+    { id: 'air-11', name: 'iPad Air 11"', also: 'iPad (A16), iPad 10th generation', w: 820, h: 1180, dpr: 2, ppi: 264, radius: 18, bezel: 20, safe: TABLET_SAFE },
+    { id: 'air-13', name: 'iPad Air 13"', also: '', w: 1024, h: 1366, dpr: 2, ppi: 264, radius: 18, bezel: 20, safe: TABLET_SAFE },
+    { id: 'pro-11', name: 'iPad Pro 11"', also: 'M4 and later', w: 834, h: 1210, dpr: 2, ppi: 264, radius: 18, bezel: 18, safe: TABLET_SAFE },
+    { id: 'pro-13', name: 'iPad Pro 13"', also: 'M4 and later', w: 1032, h: 1376, dpr: 2, ppi: 264, radius: 18, bezel: 18, safe: TABLET_SAFE },
+    { id: 'ipad-9', name: 'iPad 9th generation', also: '', w: 810, h: 1080, dpr: 2, ppi: 264, radius: 4, bezel: 24, homeButton: true, safe: { p: { t: 24, r: 0, b: 0, l: 0 }, l: { t: 24, r: 0, b: 0, l: 0 } } },
+  ],
+  fold: [
+    { id: 'duo', name: 'iPhone Duo', also: 'folded and open', fixed: true },
+  ],
+  // Macs: the display the window lives on. Laptops get a lid and keyboard, desktops a monitor and stand.
+  mac: [
+    { id: 'mbp14', name: 'MacBook Pro 14"', laptop: true, display: { w: 1512, h: 982 }, ppi: 254 },
+    { id: 'mbp16', name: 'MacBook Pro 16"', laptop: true, display: { w: 1728, h: 1117 }, ppi: 254 },
+    { id: 'mba13', name: 'MacBook Air 13"', laptop: true, display: { w: 1470, h: 956 }, ppi: 224 },
+    { id: 'mba15', name: 'MacBook Air 15"', laptop: true, display: { w: 1710, h: 1112 }, ppi: 224 },
+    { id: 'imac24', name: 'iMac 24"', laptop: false, display: { w: 2240, h: 1260 }, ppi: 218 },
+    { id: 'studio', name: 'Studio Display', laptop: false, display: { w: 2560, h: 1440 }, ppi: 218 },
+  ],
+};
+export const DEFAULT_MODEL = { iphone17pro: 'pro-6.3', ipadmini: 'mini-a17', duo: 'duo', mac: 'auto' };
+// Every model name a spec covers, so Settings can list "iPhone 17 Pro" itself rather than its group.
+export function modelNames(spec) {
+  return [spec.name, ...(spec.also || '').split(', ').filter((n) => /^(iPhone|iPad)/.test(n))];
+}
+export function modelList(key) {
+  const k = DEVICES[key]?.kind;
+  return key === 'mac' ? MODELS.mac : k === 'fold' ? MODELS.fold : k === 'tablet' ? MODELS.tablet : MODELS.phone;
+}
+
+// Apply what Settings > Devices says to the shelf devices. prefs: { key: { model, owner, custom: { w, h, dpr } } }
+const PRISTINE = structuredClone(Object.fromEntries(['iphone17pro', 'ipadmini', 'duo', 'mac'].map((k) => [k, DEVICES[k]])));
+export function applyDevicePrefs(prefs = {}) {
+  for (const key of Object.keys(PRISTINE)) {
+    const base = structuredClone(PRISTINE[key]);
+    const p = prefs[key] || {};
+    let dev = base;
+    if (key === 'mac') {
+      const m = MODELS.mac.find((x) => x.id === p.model);
+      if (m) {
+        const F = macFrame(m);
+        Object.assign(dev, { name: 'Mac', macModel: m, ppi: m.ppi, maxW: F.maxW, maxH: F.maxH,
+          presets: [
+            { label: `${m.name}, full`, w: F.maxW, h: F.maxH },
+            { label: `${m.name}, half`, w: Math.floor(F.maxW / 2), h: F.maxH },
+            { label: 'Small window', w: Math.min(1024, F.maxW), h: Math.min(700, F.maxH) },
+          ] });
+      }
+    } else if (base.kind !== 'fold') {
+      const m = p.model === 'custom' && p.custom?.w && p.custom?.h
+        ? { name: base.kind === 'tablet' ? 'Custom tablet' : 'Custom phone', w: +p.custom.w, h: +p.custom.h, dpr: +p.custom.dpr || base.dpr, ppi: base.ppi, radius: base.radius, bezel: base.bezel, safe: base.safe, island: base.island }
+        : modelList(key).find((x) => x.id === p.model);
+      if (m) {
+        for (const f of ['island', 'homeButton', 'punch']) delete dev[f];
+        const { id, also, ...spec } = m;
+        Object.assign(dev, structuredClone(spec));
+        if (p.label && p.model !== 'custom') dev.name = p.label;
+      }
+    }
+    if (p.owner !== undefined) dev.owner = p.owner;
+    DEVICES[key] = dev;
+  }
+}
+
+// A computer frame for a chosen Mac, drawn from the MacBook or Studio template at that display's size.
+const macFrames = {};
+function macFrame(m) {
+  if (macFrames[m.id]) return macFrames[m.id];
+  const t = m.laptop ? FRAMES.macbook : FRAMES.studio;
+  const F = { ...t, label: m.name, display: { ...m.display }, brand: m.laptop ? (m.id.startsWith('mba') ? 'MacBook Air' : 'MacBook Pro') : t.brand };
+  F.maxW = m.display.w;
+  F.maxH = m.display.h - F.menu - F.top - F.bottom;
+  return (macFrames[m.id] = F);
 }
 
 export const SHELF = ['iphone17pro', 'ipadmini', 'duo', 'mac'];

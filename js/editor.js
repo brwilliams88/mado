@@ -2,6 +2,7 @@
 
 import { state, save } from './state.js';
 import { SOURCE_LABELS } from './apps.js';
+import { DEVICES, SHELF, modelList, modelNames } from './devices.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -9,12 +10,90 @@ const changed = () => window.dispatchEvent(new Event('mado:apps-changed'));
 
 let editing = null;
 
-export function openAppsEditor(appId, focusSource) {
+export function openAppsEditor(appId, focusSource, tab = 'apps') {
   editing = appId || state.apps[0]?.id;
   drawList();
   drawForm(focusSource);
+  showTab(tab);
   const dlg = $('#apps-dialog');
   if (!dlg.open) dlg.showModal();
+}
+
+// ---------- Settings tabs: Apps and Devices ----------
+const SUBS = {
+  apps: 'Each app can load from three places. Mado keeps this list in this browser only.',
+  devices: 'The shelf keeps its owners. Say which model each one is, or give it any size, and its screen follows.',
+};
+function showTab(tab) {
+  document.querySelectorAll('#settings-tabs button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.tab === tab)));
+  $('#apps-pane').hidden = tab !== 'apps';
+  $('#apps-foot').hidden = tab !== 'apps';
+  $('#devices-pane').hidden = tab !== 'devices';
+  $('#settings-sub').textContent = SUBS[tab];
+  if (tab === 'devices') drawDevices();
+  window.dispatchEvent(new Event('mado:segs'));
+}
+document.querySelectorAll('#settings-tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+const devicesChanged = () => window.dispatchEvent(new Event('mado:devices-changed'));
+function prefsFor(key) { return (state.devicePrefs ||= {})[key] ||= {}; }
+
+function drawDevices() {
+  const box = $('#devices-pane');
+  const rows = SHELF.map((key) => {
+    const dev = DEVICES[key];
+    const p = state.devicePrefs?.[key] || {};
+    const kind = key === 'mac' ? 'mac' : dev.kind;
+    let model = '';
+    if (kind === 'fold') {
+      model = '<span class="field-static">iPhone Duo, folded and open</span>';
+    } else if (kind === 'mac') {
+      model = `<select data-model="${key}">
+        <option value="auto"${!p.model || p.model === 'auto' ? ' selected' : ''}>Fit the window (MacBook Pro 14" or Studio Display)</option>
+        ${modelList(key).map((m) => `<option value="${m.id}"${p.model === m.id ? ' selected' : ''}>${esc(m.name)}, ${m.display.w} × ${m.display.h}</option>`).join('')}
+      </select>`;
+    } else {
+      const cur = p.model ? `${p.model}|${p.label || ''}` : '';
+      const opts = modelList(key).flatMap((m) => modelNames(m).map((n) => {
+        const v = `${m.id}|${n}`;
+        const sel = cur === v || (!cur && n === dev.name);
+        return `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(n)}, ${m.w} × ${m.h}</option>`;
+      }));
+      model = `<select data-model="${key}">${opts.join('')}<option value="custom|"${p.model === 'custom' ? ' selected' : ''}>Custom size</option></select>`;
+    }
+    const custom = p.model === 'custom' ? `
+      <div class="custom-size">
+        <label class="field"><span>Width</span><input type="number" min="240" max="2000" data-cw="${key}" value="${esc(p.custom?.w || dev.w)}"></label>
+        <label class="field"><span>Height</span><input type="number" min="240" max="2400" data-ch="${key}" value="${esc(p.custom?.h || dev.h)}"></label>
+        <label class="field"><span>Scale</span><input type="number" min="1" max="4" step="0.125" data-cd="${key}" value="${esc(p.custom?.dpr || dev.dpr || 2)}"></label>
+      </div>` : '';
+    return `<div class="dev-row">
+      <span class="dev-sil">${dev.short}</span>
+      <label class="field"><span>Owner</span><input type="text" data-owner="${key}" value="${esc(dev.owner || '')}" placeholder="Nobody"></label>
+      <label class="field grow"><span>Model</span>${model}</label>
+      ${custom}
+    </div>`;
+  }).join('');
+  box.innerHTML = `${rows}
+    <div class="dev-room">
+      <label class="check"><input type="checkbox" id="f-textures"${state.textures !== false ? ' checked' : ''}> Paper, tatami and wood textures</label>
+      <button type="button" class="btn ghost" id="reset-devices">Back to the family's devices</button>
+    </div>`;
+  box.querySelectorAll('[data-owner]').forEach((i) => i.addEventListener('change', () => { prefsFor(i.dataset.owner).owner = i.value.trim(); save(); devicesChanged(); }));
+  box.querySelectorAll('[data-model]').forEach((sel) => sel.addEventListener('change', () => {
+    const key = sel.dataset.model;
+    const [model, label] = sel.value.split('|');
+    const p = prefsFor(key);
+    p.model = model; p.label = label || '';
+    if (model === 'custom' && !p.custom) p.custom = { w: DEVICES[key].w, h: DEVICES[key].h, dpr: DEVICES[key].dpr || 2 };
+    save(); devicesChanged(); drawDevices();
+  }));
+  const num = (attr, field) => box.querySelectorAll(`[${attr}]`).forEach((i) => i.addEventListener('change', () => {
+    const p = prefsFor(i.getAttribute(attr)); p.custom = { ...(p.custom || {}), [field]: +i.value }; save(); devicesChanged();
+  }));
+  num('data-cw', 'w'); num('data-ch', 'h'); num('data-cd', 'dpr');
+  $('#f-textures').addEventListener('change', (e) => { state.textures = e.target.checked; save(); devicesChanged(); });
+  $('#reset-devices').addEventListener('click', () => { state.devicePrefs = {}; save(); devicesChanged(); drawDevices(); });
 }
 
 function drawList() {
