@@ -193,6 +193,8 @@ function makeSlot(u, which) {
     title: 'App preview',
     allow: 'microphone; camera; clipboard-read; clipboard-write; fullscreen; geolocation; autoplay; web-share',
     referrerpolicy: 'strict-origin-when-cross-origin',
+    // Everything an app needs, except steering Mado's own window: an app in a screen can never replace Mado.
+    sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock allow-presentation allow-orientation-lock allow-storage-access-by-user-activation',
   });
   slot.overlay = h('div', { class: 'overlay' });
   slot.label = h('div', { class: 'screen-label' });
