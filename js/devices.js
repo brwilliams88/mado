@@ -6,7 +6,7 @@
 
 export const DEVICES = {
   iphone17pro: {
-    name: 'iPhone 17 Pro', short: '17 Pro', owner: 'Blair', kind: 'phone',
+    name: 'iPhone 17 Pro', short: 'iPhone', owner: 'Blair', kind: 'phone',
     w: 402, h: 874, dpr: 3, ppi: 460, radius: 58, bezel: 11,
     safe: { p: { t: 62, r: 0, b: 34, l: 0 }, l: { t: 20, r: 62, b: 20, l: 62 } },
     island: true,
