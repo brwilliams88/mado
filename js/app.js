@@ -9,7 +9,7 @@ import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathF
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '0.4.3';
+export const VERSION = '0.4.4';
 const EXT_WANT = '0.4.0';   // the extension version this Mado expects
 
 // The Mado extension announces itself before this module runs. Without it Mado is a viewer;
@@ -723,11 +723,31 @@ const POSTURE_TEXT = {
   closed: 'Closed. The same app moves to the outer screen.',
 };
 
-function hingeSvg(angle) {
-  // Side view of the phone: the left half lies flat, the right half rises with the hinge.
-  const a = (180 - angle) * Math.PI / 180;
-  const x = 20 + 18 * Math.cos(a), y = 22 - 18 * Math.sin(a);
-  return `<svg viewBox="0 0 42 26" width="42" height="26" aria-hidden="true"><path d="M2 22H20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 22L${x.toFixed(1)} ${y.toFixed(1)}" stroke="var(--gold)" stroke-width="2.4" stroke-linecap="round"/><circle cx="20" cy="22" r="2.2" fill="var(--gold-soft)"/></svg>`;
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp01 = (t) => Math.max(0, Math.min(1, t));
+const seg = (t, a, b) => clamp01((t - a) / (b - a));
+const rad = (d) => (d * Math.PI) / 180;
+
+// The shading on the faces, shared with the flat Fold lab so 120 degrees looks like 120 degrees.
+const foldLight = {
+  leftShade: (h) => 0.45 * Math.sin(rad(180 - h)),          // peaks when the left half is edge-on
+  castOnRight: (h) => 0.55 * clamp01((120 - h) / 110),      // the left half's shadow on the right half
+  crease: (h) => 0.05 * Math.sin(rad(180 - h)),             // soft highlight beside the crease line
+  innerOff: (h) => clamp01((30 - h) / 20),                  // the inner display sleeps as it closes
+};
+
+// The angle glyph is a 56 px copy of the fold rig with blank glass. It turns as you drag, shaded by the same
+// light the big rig uses, so 120 degrees here looks like 120 degrees when the phone folds.
+function hingeGlyph() {
+  const el = h('span', { class: 'hinge mini', 'aria-hidden': 'true' });
+  el.innerHTML = '<span class="mini-body"><i class="mini-half r"><b class="mini-cast"></b></i><i class="mini-half l"><i class="mini-face front"><b class="mini-shade"></b></i><i class="mini-face back"></i></i></span>';
+  return el;
+}
+function poseGlyph(el, angle) {
+  if (!el?.classList.contains('mini')) return;
+  el.style.setProperty('--turn', `${180 - angle}deg`);
+  el.querySelector('.mini-shade').style.opacity = String(foldLight.leftShade(angle));
+  el.querySelector('.mini-cast').style.opacity = String(foldLight.castOnRight(angle));
 }
 
 function foldControls(u) {
@@ -739,7 +759,7 @@ function foldControls(u) {
     el = h('div', { class: 'fold-ctl' });
     const btn = h('button', { class: 'btn fold-btn' });
     const range = h('input', { type: 'range', min: '0', max: '180', step: '1', 'aria-label': 'Hinge angle' });
-    const glyph = h('span', { class: 'hinge' });
+    const glyph = hingeGlyph();
     const deg = h('span', { class: 'deg num' });
     const note = h('div', { class: 'fold-note' });
     btn.addEventListener('click', () => animateFold(u, foldState(u.view) === 'closed' ? 'open' : 'close'));
@@ -749,7 +769,7 @@ function foldControls(u) {
   }
   const [btn, glyph, range, deg, note] = el.children;
   btn.textContent = st === 'closed' ? 'Unfold' : 'Fold';
-  glyph.innerHTML = hingeSvg(angle);
+  poseGlyph(glyph, angle);
   if (document.activeElement !== range) range.value = String(angle);
   deg.textContent = `${angle}°`;
   note.textContent = POSTURE_TEXT[st];
@@ -768,45 +788,85 @@ function setHinge(u, angle) {
   if (before !== after) renderCaption(u);
 }
 
-// Shade the far half the way light falls across a half-closed book.
+// The flat Fold lab uses the same light as the 3D rig: the swinging half (left, or top in portrait) darkens as
+// it turns edge-on, and its shadow falls across the other half by the crease once it is past 120 degrees.
 function drawFoldShade(slot, view) {
-  let shade = slot.device.querySelector('.fold-shade');
+  let shade = slot.screen.querySelector('.fold-shade');
   const s = screenOf(view, slot.which);
   if (view.fold !== 'lab' || !s.crease || foldState(view) !== 'book') { shade?.remove(); return; }
-  if (!shade) { shade = h('div', { class: 'fold-shade' }); slot.screen.append(shade); }
-  const land = s.o === 'l';
-  const depth = (180 - (view.hinge ?? 180)) / 180;
-  Object.assign(shade.style, land
-    ? { left: '50%', top: '0', width: '50%', height: '100%', background: `linear-gradient(90deg, rgba(0,0,0,${0.10 + depth * 0.45}), rgba(0,0,0,${0.02 + depth * 0.25}))` }
-    : { left: '0', top: '50%', width: '100%', height: '50%', background: `linear-gradient(180deg, rgba(0,0,0,${0.10 + depth * 0.45}), rgba(0,0,0,${0.02 + depth * 0.25}))` });
+  if (!shade) {
+    shade = h('div', { class: 'fold-shade' });
+    shade.innerHTML = '<b class="fs-turn"></b><b class="fs-cast"></b>';
+    slot.screen.append(shade);
+  }
+  const hinge = view.hinge ?? 180;
+  shade.classList.toggle('port', s.o !== 'l');
+  shade.querySelector('.fs-turn').style.opacity = String(foldLight.leftShade(hinge));
+  shade.querySelector('.fs-cast').style.opacity = String(foldLight.castOnRight(hinge));
 }
 
 // ---------- The fold: the Duo closes and opens like the real phone ----------
-// During the motion Mado draws the phone in 3D on its own layer, at exactly the size and place of the live
-// device: two slabs with real thickness, titanium edges and a hinge. The inner screen is a crisp capture of
-// the live app, split across the halves. Light moves over the glass as the half turns, the inner screen
-// switches off just before it shuts, and the phone comes to rest where the cover screen is, at the same
-// physical size, before the live cover app wakes in its place. Opening plays the same story backwards.
+// Built to the v0.5 design spec (Yoi, section 2e continued). The phone is a real 3D object while it moves: two
+// slabs 3.2% of the open width thick with 0.9 mm of air between them when shut, titanium edges, a matte hinge
+// cover. Everything is computed from one number, the hinge angle (180 open flat, 0 shut), so a click mid-fold
+// just sends the number back. The left half swings toward you and carries the cover screen on its back, the
+// way a book carries its front cover. The inner faces show a crisp still of the live app taken just before
+// the fold; the live frame is resized while hidden and rides the phone as it wakes, so your place survives.
 
-const FOLD = { hinge: 1000, wake: 380, morph: 220, thick: 26 };
-let folding = false;
-let innerShot = null; // the last capture of the inner screen, reused as the picture while opening
+const FOLD = { persp: 2400, thick: 0.032, air: 0.0055, lift: 40 };
+let foldRun = null;   // the fold in progress, if any
+let innerShot = null; // the last still of the inner screen, painted on the inner faces when opening
 
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-const easeOut = (t) => 1 - (1 - t) ** 3;
-const lerp = (a, b, t) => a + (b - a) * t;
-const clamp01 = (t) => Math.max(0, Math.min(1, t));
+// cubic-bezier easing, solved for x
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = (t) => ((ax * t + bx) * t + cx) * t;
+  const sy = (t) => ((ay * t + by) * t + cy) * t;
+  const dx = (t) => (3 * ax * t + 2 * bx) * t + cx;
+  return (x) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 6; i++) { const d = dx(t); if (Math.abs(d) < 1e-6) break; t -= (sx(t) - x) / d; }
+    t = Math.max(0, Math.min(1, t));
+    return sy(t);
+  };
+}
+const door = bezier(0.22, 1, 0.36, 1);       // --ease-door: gliding to rest in the track
+const swingEase = bezier(0.4, 0, 0.6, 1);
+const shutEase = bezier(0.5, 0, 1, 1);        // the magnets take over
 
-function tween(ms, fn) {
-  return new Promise((done) => {
-    const t0 = performance.now();
-    const step = (now) => {
-      const t = Math.min(1, (now - t0) / ms);
-      fn(t);
-      if (t < 1) requestAnimationFrame(step); else done();
-    };
-    requestAnimationFrame(step);
-  });
+// The two timelines (ms). Each returns the whole pose for a moment t. Portrait adds a quarter turn, so the
+// shut phone stands upright before the cover wakes (and lies down again before opening).
+function closeTimeline(port) {
+  const settleEnd = port ? 950 : 900, wake = port ? [950, 1110] : [710, 890];
+  return {
+    total: port ? 1110 : 900,
+    lockAt: 670, // after the click the cover is waking; a second click waits for the end
+    pose(t) {
+      const lift = door(seg(t, 0, 180)) * (1 - door(seg(t, 640, settleEnd)));
+      let hinge = 180;
+      if (t > 120) hinge = 180 - 170 * swingEase(seg(t, 120, 600));
+      if (t > 600) hinge = 10 - 10 * shutEase(seg(t, 600, 670));
+      const dip = t > 670 && t < 790 ? Math.sin(Math.PI * (1 - (1 - seg(t, 670, 790)) ** 2)) : 0;
+      const settle = door(seg(t, 640, settleEnd));
+      return { hinge, lift, yaw: -10, dip, shut: settle, turn: port ? 90 * (1 - settle) : 0, wake: seg(t, ...wake), wakeWin: wake, coverStill: 0 };
+    },
+  };
+}
+function openTimeline(port) {
+  return {
+    total: 800,
+    lockAt: 560,
+    pose(t) {
+      const lift = door(seg(t, 0, 160)) * (1 - door(seg(t, 560, 800)));
+      let hinge = 0;
+      if (t > 120) hinge = 12 * seg(t, 120, 220) ** 2;      // the magnets let go, slowly
+      if (t > 220) hinge = 12 + 168 * door(seg(t, 220, 640)); // flies open, lands softly, flat
+      const settle = door(seg(t, 560, 800));
+      return { hinge, lift, yaw: 10, dip: 0, shut: 1 - settle, turn: port ? 90 * door(seg(t, 0, 220)) : 0, wake: seg(t, 640, 800), wakeWin: [640, 800], coverStill: 1 - seg(t, 0, 140) };
+    },
+  };
 }
 
 async function captureCanvas(slot) {
@@ -816,7 +876,7 @@ async function captureCanvas(slot) {
   const img = new Image();
   img.src = resp.dataUrl;
   try { await img.decode(); } catch { return null; }
-  const k = img.naturalWidth / innerWidth;
+  const k = img.naturalWidth / innerWidth; // the display's pixel ratio, so the still is as sharp as the screen
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(r.width * k));
   c.height = Math.max(1, Math.round(r.height * k));
@@ -824,255 +884,248 @@ async function captureCanvas(slot) {
   return c;
 }
 
-// The rig is always built with the hinge vertical (a book held open in front of you). An inner screen held in
-// portrait folds top over bottom, so its picture is turned a quarter and the whole rig is turned back.
-function rotateCanvas(c) {
+// The rig is built with the hinge running top to bottom. A portrait inner screen folds top over bottom, so
+// its still is turned a quarter and the rig is turned back.
+function rotateCanvas(c, dir = -1) {
   const o = document.createElement('canvas');
   o.width = c.height; o.height = c.width;
   const g = o.getContext('2d');
-  g.translate(0, o.height); g.rotate(-Math.PI / 2); g.drawImage(c, 0, 0);
+  if (dir < 0) { g.translate(0, o.height); g.rotate(-Math.PI / 2); } else { g.translate(o.width, 0); g.rotate(Math.PI / 2); }
+  g.drawImage(c, 0, 0);
   return o;
 }
 
-function buildRig(view, picture) {
+function buildRig(view, innerStill, coverStill) {
   const dev = DEVICES[view.d];
   const gi = geometry(view, 'inner');
   const port = gi.s.o === 'p';
-  // Work in "book" units: W x H is the open phone with the hinge running top to bottom at W / 2.
   const W = port ? gi.devH : gi.devW, H = port ? gi.devW : gi.devH;
   const sw = port ? gi.s.h : gi.s.w, sh = port ? gi.s.w : gi.s.h;
   const sx = port ? gi.scrY : gi.scrX, sy = port ? gi.scrX : gi.scrY;
-  const HW = W / 2, T = FOLD.thick;
+  const HW = W / 2, T = Math.round(FOLD.thick * W), AIR = FOLD.air * W;
   const R = gi.outerR || 46, r = gi.s.radius || 34;
   const cover = dev.screens.cover;
-  const tex = picture ? `url(${picture})` : 'none';
-  const face = (cls, style, inner = '') => `<div class="fx-face ${cls}" style="${style}">${inner}</div>`;
+  const inner = innerStill ? `url(${innerStill})` : 'none';
+  // The left half pivots on the hinge line at the front, a half air gap proud of the glass.
+  const pivotZ = T / 2 + AIR / 2;
+
   // Straight edges plus each rounded corner as short facets, so the frame stays solid at any angle.
   const edges = (side) => {
     const out = [];
-    const seg = 6;
-    const outerX = side === 'a' ? 0 : HW; // far edge, away from the hinge
-    const dir = side === 'a' ? -1 : 1;
-    out.push(`<i class="fx-edge" style="left:${outerX - T / 2}px;top:${R}px;width:${T}px;height:${H - 2 * R}px;transform:rotateY(${90 * dir}deg)"></i>`);
+    const seg6 = 6;
+    const outerX = side === 'l' ? 0 : HW;
+    const dir = side === 'l' ? -1 : 1;
+    out.push(`<i class="fx-edge side" style="left:${outerX - T / 2}px;top:${R}px;width:${T}px;height:${H - 2 * R}px;transform:rotateY(${90 * dir}deg)"></i>`);
     for (const top of [true, false]) {
       const yEdge = top ? 0 : H;
-      const x0 = side === 'a' ? R : 0, x1 = side === 'a' ? HW : HW - R;
+      const x0 = side === 'l' ? R : 0, x1 = side === 'l' ? HW : HW - R;
       out.push(`<i class="fx-edge" style="left:${x0}px;top:${yEdge - T / 2}px;width:${x1 - x0}px;height:${T}px;transform:rotateX(${top ? -90 : 90}deg)"></i>`);
-      for (let k = 0; k < seg; k++) {
-        const a0 = (k / seg) * 90, a1 = ((k + 1) / seg) * 90, am = (a0 + a1) / 2;
-        const cx = side === 'a' ? R : HW - R, cy = top ? R : H - R;
-        const ang = (am * Math.PI) / 180;
-        const nx = Math.cos(ang) * dir * 1, ny = Math.sin(ang) * (top ? -1 : 1);
-        const len = 2 * R * Math.sin(((a1 - a0) * Math.PI) / 360) + 0.8;
+      for (let k = 0; k < seg6; k++) {
+        const a0 = (k / seg6) * 90, a1 = ((k + 1) / seg6) * 90, am = (a0 + a1) / 2;
+        const cx = side === 'l' ? R : HW - R, cy = top ? R : H - R;
+        const nx = Math.cos(rad(am)) * dir, ny = Math.sin(rad(am)) * (top ? -1 : 1);
+        const len = 2 * R * Math.sin(rad(a1 - a0) / 2) + 0.8;
         const px = cx + nx * R, py = cy + ny * R;
-        const rotZ = Math.atan2(ny, nx) * 180 / Math.PI;
-        out.push(`<i class="fx-edge c" style="left:${px - T / 2}px;top:${py - len / 2}px;width:${T}px;height:${len}px;transform:rotateZ(${rotZ}deg) rotateY(90deg)"></i>`);
+        out.push(`<i class="fx-edge c" style="left:${px - T / 2}px;top:${py - len / 2}px;width:${T}px;height:${len}px;transform:rotateZ(${Math.atan2(ny, nx) * 180 / Math.PI}deg) rotateY(90deg)"></i>`);
       }
     }
     return out.join('');
   };
-  const screen = (side) => {
-    const left = side === 'a' ? sx : 0;
-    const w = sw / 2;
-    const rad = side === 'a' ? `${r}px 0 0 ${r}px` : `0 ${r}px ${r}px 0`;
-    const pos = side === 'a' ? '0 0' : `${-sw / 2}px 0`;
-    return `<div class="fx-glass" style="left:${left}px;top:${sy}px;width:${w}px;height:${sh}px;border-radius:${rad};background-image:${tex};background-size:${sw}px ${sh}px;background-position:${pos}"><b class="fx-off"></b><b class="fx-sheen"></b></div>`;
+  const glass = (side) => {
+    const left = side === 'l' ? sx : 0;
+    const rads = side === 'l' ? `${r}px 0 0 ${r}px` : `0 ${r}px ${r}px 0`;
+    const pos = side === 'l' ? '0 0' : `${-sw / 2}px 0`;
+    return `<div class="fx-glass" style="left:${left}px;top:${sy}px;width:${sw / 2}px;height:${sh}px;border-radius:${rads};background-image:${inner};background-size:${sw}px ${sh}px;background-position:${pos}">
+      <b class="fx-matte"></b>${side === 'r' ? '<b class="fx-cast"></b><b class="fx-crease"></b>' : ''}<b class="fx-off"></b></div>`;
   };
   const cw = Math.min(HW - 22, cover.w), ch = Math.min(H - 16, cover.h);
-  const coverGlass = `<div class="fx-cover" style="left:${(HW - cw) / 2}px;top:${(H - ch) / 2}px;width:${cw}px;height:${ch}px;border-radius:${cover.radius}px"><span class="fx-island"></span><b class="fx-sheen"></b></div>`;
+  const coverImg = coverStill ? `background-image:url(${coverStill});background-size:100% 100%;` : '';
+  const coverFace = `<div class="fx-cover" style="left:${(HW - cw) / 2}px;top:${(H - ch) / 2}px;width:${cw}px;height:${ch}px;border-radius:${cover.radius}px">
+      <b class="fx-cover-still" style="${coverImg}"></b><span class="fx-island"></span><b class="fx-cover-sheen"></b></div>`;
   const html = `
-    <div class="fx-rig" style="width:${W}px;height:${H}px">
-      <div class="fx-half a" style="width:${HW}px;height:${H}px">
-        ${face('front', `width:${HW}px;height:${H}px;border-radius:${R}px 0 0 ${R}px;transform:translateZ(${T / 2}px)`, screen('a') + '<b class="fx-shade"></b>')}
-        ${face('back', `width:${HW}px;height:${H}px;border-radius:${R}px 0 0 ${R}px;transform:rotateY(180deg) translateZ(${T / 2}px)`, '<span class="fx-camera"></span>')}
-        ${edges('a')}
+    <div class="fx-body" style="width:${W}px;height:${H}px">
+      <div class="fx-half r" style="left:${HW}px;width:${HW}px;height:${H}px">
+        <div class="fx-face front" style="width:${HW}px;height:${H}px;border-radius:0 ${R}px ${R}px 0;transform:translateZ(${T / 2}px)">${glass('r')}</div>
+        <div class="fx-face back" style="width:${HW}px;height:${H}px;border-radius:${R}px 0 0 ${R}px;transform:rotateY(180deg) translateZ(${T / 2}px)"><span class="fx-camera"></span></div>
+        ${edges('r')}
       </div>
-      <div class="fx-half b" style="left:${HW}px;width:${HW}px;height:${H}px;transform-origin:0 50% ${T / 2}px">
-        ${face('front', `width:${HW}px;height:${H}px;border-radius:0 ${R}px ${R}px 0;transform:translateZ(${T / 2}px)`, screen('b') + '<b class="fx-shade"></b>')}
-        ${face('back', `width:${HW}px;height:${H}px;border-radius:${R}px 0 0 ${R}px;transform:rotateY(180deg) translateZ(${T / 2}px)`, coverGlass + '<b class="fx-shade"></b>')}
-        ${edges('b')}
+      <div class="fx-hinge" style="left:${HW - T * 0.6}px;top:${R * 0.5}px;width:${T * 1.2}px;height:${H - R}px;transform-origin:50% 50% ${-0}px"></div>
+      <div class="fx-half l" style="left:0;width:${HW}px;height:${H}px;transform-origin:${HW}px 50% ${pivotZ}px">
+        <div class="fx-face front turning" style="width:${HW}px;height:${H}px;border-radius:${R}px 0 0 ${R}px;transform:translateZ(${T / 2}px)">${glass('l')}<b class="fx-shade"></b></div>
+        <div class="fx-face back turning" style="width:${HW}px;height:${H}px;border-radius:0 ${R}px ${R}px 0;transform:rotateY(180deg) translateZ(${T / 2}px)">${coverFace}<b class="fx-shade"></b></div>
+        ${edges('l')}
       </div>
-      <div class="fx-hinge" style="left:${HW - T * 0.55}px;top:${R * 0.6}px;width:${T * 1.1}px;height:${H - R * 1.2}px"></div>
     </div>`;
   const root = h('div', { class: 'fold-fx', 'aria-hidden': 'true' });
   const stage = h('div', { class: 'fx-stage' });
-  stage.innerHTML = `<div class="fx-shadow"></div><div class="fx-cam">${html}</div>`;
+  stage.innerHTML = `<div class="fx-cam"><div class="fx-shadow"></div>${html}</div>`;
   root.append(stage);
   document.body.append(root);
   const q = (sel) => stage.querySelector(sel);
+  const all = (sel) => [...stage.querySelectorAll(sel)];
   const el = {
-    stage, cam: q('.fx-cam'), rig: q('.fx-rig'), b: q('.fx-half.b'), shadow: q('.fx-shadow'), hinge: q('.fx-hinge'),
-    offs: stage.querySelectorAll('.fx-off'), sheens: stage.querySelectorAll('.fx-sheen'),
-    shadeA: q('.fx-half.a .front .fx-shade'), shadeB: q('.fx-half.b .front .fx-shade'), shadeBack: q('.fx-half.b .back .fx-shade'),
-    cover: q('.fx-cover'),
+    stage, cam: q('.fx-cam'), body: q('.fx-body'), left: q('.fx-half.l'), hinge: q('.fx-hinge'), shadow: q('.fx-shadow'),
+    offs: all('.fx-off'), shadeFront: q('.fx-half.l .front .fx-shade'), shadeBack: q('.fx-half.l .back .fx-shade'),
+    cast: q('.fx-cast'), crease: q('.fx-crease'), mattes: all('.fx-matte'), coverStill: q('.fx-cover-still'), sheen: q('.fx-cover-sheen'),
   };
-  Object.assign(el.stage.style, { width: `${W}px`, height: `${H}px` });
-  Object.assign(el.cam.style, { width: `${W}px`, height: `${H}px` });
-  const rig = { root, el, W, H, HW, port, devW: gi.devW, devH: gi.devH };
-  // Keep the rig centered on the device box; a portrait inner screen turns the rig a quarter.
+  Object.assign(stage.style, { width: `${gi.devW}px`, height: `${gi.devH}px` });
+  Object.assign(el.cam.style, { width: `${W}px`, height: `${H}px`, perspective: `${FOLD.persp}px` });
+  el.body.style.willChange = 'transform';
+  el.left.style.willChange = 'transform';
+  const rig = { root, el, W, H, HW, T, port, devW: gi.devW, devH: gi.devH, cw };
   rig.turn = (deg) => { el.cam.style.transform = `translate(${(gi.devW - W) / 2}px, ${(gi.devH - H) / 2}px) rotate(${deg}deg)`; };
   rig.turn(port ? 90 : 0);
   return rig;
 }
 
-// One frame of the fold. angle: 180 open flat, 0 shut. p: progress of the motion for the camera arc.
-function poseRig(rig, { angle, p, screenOn = 1, coverOn = 0 }) {
+
+// One frame: pose the 3D phone. Body moves in device units; the stage maps device units to the screen.
+function poseRig(rig, p, innerLit = 1) {
   const { el, HW } = rig;
-  const turn = 180 - angle;                       // how far half B has swung toward you
-  const shut = clamp01(turn / 180);
-  el.b.style.transform = `rotateY(${-turn}deg)`;
-  const arc = Math.sin(Math.PI * clamp01(p));
-  const tilt = 12 * arc, yaw = -14 * arc;
-  el.rig.style.transform = `translateX(${HW / 2 * ease(shut)}px) rotateX(${tilt}deg) rotateY(${yaw}deg)`;
-  // Light from the upper left, in front: the swinging half brightens as it faces the light, then darkens.
-  const rad = (turn * Math.PI) / 180;
-  const facing = Math.cos(rad * 0.9 - 0.35);
-  el.shadeB.style.opacity = String(clamp01(0.55 - 0.55 * facing) * (turn < 95 ? 1 : 0));
-  el.shadeA.style.opacity = String(0.5 * clamp01((turn - 30) / 140));
-  el.shadeBack.style.opacity = String(clamp01(0.45 * Math.cos(rad) + 0.05));
-  for (const s of el.sheens) s.style.setProperty('--sheen', `${lerp(-40, 140, shut)}%`);
-  for (const o of el.offs) o.style.opacity = String(1 - screenOn);
-  el.cover.style.setProperty('--on', String(coverOn));
-  el.hinge.style.opacity = String(clamp01((turn - 20) / 60));
-  el.hinge.style.transform = `translateZ(${-rig.H * 0 + 0}px) rotateY(${-turn / 2}deg)`;
-  const width = lerp(1, 0.5, ease(shut));
-  el.shadow.style.transform = `translateX(${HW * 0.5 * ease(shut)}px) scaleX(${width})`;
-  el.shadow.style.opacity = String(0.55 + 0.25 * arc);
+  const turnDeg = 180 - p.hinge;
+  el.left.style.transform = `rotateY(${turnDeg}deg)`;
+  const shift = -(HW / 2) * p.shut; // the shut phone lies over the right half; slide it back to the middle
+  const z = FOLD.lift * p.lift - 3 * p.dip;
+  el.body.style.transform = `translate3d(${shift}px, 0, ${z}px) rotateX(${8 * p.lift}deg) rotateY(${p.yaw * p.lift}deg)`;
+  rig.turn(p.turn);
+  el.hinge.style.transform = `rotateY(${turnDeg / 2}deg)`;
+  el.hinge.style.opacity = String(clamp01((turnDeg - 15) / 60));
+  el.shadeFront.style.opacity = String(foldLight.leftShade(p.hinge));
+  el.shadeBack.style.opacity = String(0.35 * clamp01(Math.cos(rad(turnDeg))) + 0.05);
+  el.cast.style.opacity = String(foldLight.castOnRight(p.hinge));
+  el.crease.style.opacity = String(foldLight.crease(p.hinge) * 20); // the class holds the 5% peak
+  const off = Math.max(foldLight.innerOff(p.hinge), 1 - innerLit);
+  for (const o of el.offs) o.style.opacity = String(off);
+  for (const m of el.mattes) m.style.transform = `translateX(${lerp(-30, 30, turnDeg / 180)}%)`;
+  el.coverStill.style.opacity = String(p.coverStill);
+  // One crisp band of light crosses the glossy cover while it turns toward you.
+  el.sheen.style.transform = `translateX(${lerp(-140, rig.cw + 20, clamp01((90 - p.hinge) / 90))}px)`;
+  el.sheen.style.opacity = p.hinge < 90 && p.hinge > 2 ? '1' : '0';
+  // Contact shadow: spreads and fades as the phone lifts, tightens to the shut footprint as it settles.
+  const foot = lerp(1, 0.5, clamp01(turnDeg / 180));
+  el.shadow.style.transform = `translateX(${(HW * (1 - foot)) + shift}px) scale(${foot * (1 + 0.08 * p.lift)}, ${1 + 0.4 * p.lift})`;
+  el.shadow.style.opacity = String(lerp(0.6, 0.35, p.lift));
 }
 
-// Where the rig's stage sits on screen: device box at (x, y) and scale s. "closed" places the shut phone's
-// footprint (the middle half of the box) over a given rectangle instead.
-function placeRig(rig, x, y, s) {
-  Object.assign(rig.el.stage.style, { transform: `translate(${x}px, ${y}px) scale(${s})` });
-}
-function rectFor(rig, devRect, s) { return { x: devRect.left, y: devRect.top, s }; }
-function closedOver(rig, coverRect, s) {
-  // The shut phone always sits at the middle of the device box, so centering the box centers the phone.
-  const cx = coverRect.left + coverRect.width / 2, cy = coverRect.top + coverRect.height / 2;
-  return { x: cx - (rig.devW / 2) * s, y: cy - (rig.devH / 2) * s, s };
+function placeStage(rig, x, y, s) { rig.el.stage.style.transform = `translate(${x}px, ${y}px) scale(${s})`; }
+
+// Make the live (hidden, already resized) device ride the 3D phone while it wakes, so the swap lines up.
+function rideLive(u, rig, p, s, opening) {
+  const slotEl = u.slots[0].el;
+  const off = opening ? -(rig.HW / 2) * p.shut : (rig.HW / 2) * (1 - p.shut);
+  const z = FOLD.lift * p.lift - 3 * p.dip;
+  const dev = u.slots[0].device;
+  slotEl.style.transformOrigin = `${(dev.offsetWidth * s) / 2}px ${(dev.offsetHeight * s) / 2}px`;
+  slotEl.style.transform = `perspective(${FOLD.persp * s}px) translate3d(${off * s}px, 0, ${z * s}px) rotateX(${8 * p.lift}deg) rotateY(${p.yaw * p.lift}deg)`;
 }
 
 async function animateFold(u, dir) {
-  if (folding) return;
-  folding = true;
+  // A click mid-fold sends the number back the way it came.
+  if (foldRun) {
+    if (foldRun.u === u && foldRun.t < foldRun.tl.lockAt) foldRun.rev = !foldRun.rev;
+    return;
+  }
   const view = u.view;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const from = view.hinge ?? 180;
+  const to = dir === 'close' ? 0 : 180;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // No 3D at all: the two postures cross-fade over 160 ms.
+    const d = u.slots[0].device;
+    d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 80, fill: 'forwards' });
+    await wait(80);
+    view.hinge = to; save(); render({ animate: false });
+    u.slots[0].device.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 80 });
+    return;
+  }
+  const run = foldRun = { u, t: 0, rev: false, tl: null };
+  const s = u.slots[0].scale || lastFit || 1;
+  const hide = (on) => u.el.classList.toggle('fold-live-hidden', on);
   let rig = null;
-  const hideLive = (on) => u.el.classList.toggle('fold-live-hidden', on);
-  const sc = () => u.slots[0].scale || lastFit || 1;
   try {
-    if (reduce) {
-      view.hinge = dir === 'close' ? 0 : 180;
-      save(); render();
-      return;
-    }
-    const scale = sc();
+    const port = geometry(view, 'inner').s.o === 'p';
+    const startRect = u.slots[0].device.getBoundingClientRect();
+    const key = `${currentUrl()}|${view.oi || 'l'}`;
+    let coverStill = null;
     if (dir === 'close') {
-      // 1. Picture the live inner screen, then swap in the 3D phone at the same place.
-      const slot = u.slots[0];
-      let pic = await captureCanvas(slot);
-      if (pic) {
-        if (geometry(view, 'inner').s.o === 'p') pic = rotateCanvas(pic);
-        innerShot = { url: pic.toDataURL('image/png'), key: `${currentUrl()}|${view.oi || 'l'}` };
-      }
-      rig = buildRig(view, pic ? innerShot.url : null);
-      const devRect = slot.device.getBoundingClientRect();
-      const start = rectFor(rig, devRect, scale);
-      placeRig(rig, start.x, start.y, start.s);
-      poseRig(rig, { angle: 180, p: 0 });
-      await frames(1);
-      hideLive(true);
-      // 2. Close the hinge. The inner screen switches off in the last few degrees.
-      await tween(FOLD.hinge, (t) => {
-        const k = ease(t);
-        const angle = 180 * (1 - k);
-        poseRig(rig, { angle, p: t, screenOn: clamp01((angle - 8) / 26), coverOn: clamp01((14 - angle) / 14) * 0.6 });
-        syncHingeUi(u, angle);
-      });
-      // 3. The cover takes over: render it live (hidden), slide the shut phone exactly over it, wake the cover.
-      view.hinge = 0;
-      save();
-      render({ animate: false });
-      hideLive(true);
-      await frames(1);
-      const coverRect = u.slots[0].device.getBoundingClientRect();
-      const s2 = u.slots[0].scale || scale; // the cover is fitted to the stage on its own, usually larger
-      const end = closedOver(rig, coverRect, s2);
-      const from = { ...start };
-      const morphMs = rig.port ? FOLD.morph * 2 : FOLD.morph * 1.6;
-      await Promise.all([
-        tween(morphMs, (t) => {
-          const k = ease(t);
-          placeRig(rig, lerp(from.x, end.x, k), lerp(from.y, end.y, k), lerp(scale, s2, k));
-          if (rig.port) rig.turn(90 * (1 - k)); // held sideways once shut, turned upright to use the cover
-        }),
-        // The live cover fades up once the phone has nearly settled, so the two never show out of step.
-        wait(morphMs * 0.72).then(() => wake(u, rig, (t) => poseRig(rig, { angle: 0, p: 1, screenOn: 0, coverOn: lerp(0.6, 1, t) }))),
-      ]);
+      let pic = await captureCanvas(u.slots[0]);
+      if (pic) { if (port) pic = rotateCanvas(pic, -1); innerShot = { url: pic.toDataURL('image/png'), key }; }
     } else {
-      // 1. The live cover goes to sleep under a 3D phone that is shut, in the same spot.
-      const coverRect = u.slots[0].device.getBoundingClientRect();
-      const key = `${currentUrl()}|${view.oi || 'l'}`;
-      rig = buildRig(view, innerShot && innerShot.key === key ? innerShot.url : null);
-      const startClosed = closedOver(rig, coverRect, scale);
-      placeRig(rig, startClosed.x, startClosed.y, scale);
-      if (rig.port) rig.turn(0);
-      poseRig(rig, { angle: 0, p: 1, screenOn: 0, coverOn: 1 });
-      await frames(1);
-      hideLive(true);
-      await tween(150, (t) => poseRig(rig, { angle: 0, p: 1, screenOn: 0, coverOn: 1 - easeOut(t) }));
-      // 2. Render the inner screen live (hidden) so we know where the open phone will be.
-      view.hinge = 180;
-      save();
+      const pic = await captureCanvas(u.slots[0]);
+      if (pic) coverStill = pic.toDataURL('image/png');
+    }
+    const innerStill = innerShot && innerShot.key === key ? innerShot.url : null;
+    rig = buildRig(view, innerStill, coverStill);
+    run.tl = dir === 'close' ? closeTimeline(port) : openTimeline(port);
+    // Put the phone exactly where the live device is: the open box, or the shut phone centered on the cover.
+    const c0 = { x: startRect.left + startRect.width / 2, y: startRect.top + startRect.height / 2 };
+    const place = (sc, c) => placeStage(rig, c.x - (rig.devW / 2) * sc, c.y - (rig.devH / 2) * sc, sc);
+    place(s, c0);
+    const lit = dir === 'close' ? 1 : 0;
+    poseRig(rig, run.tl.pose(0), lit);
+    await frames(1);
+    hide(true);
+    // Prep: the live frame takes its new size and fit while nobody can see it. The phone glides to that same
+    // place and zoom as it moves, so it never spills off the stage and lands exactly on the live frame.
+    view.hinge = to; save();
+    render({ animate: false });
+    hide(true);
+    syncHingeUi(u, from);
+    const liveDev = () => u.slots[0].device;
+    const r1 = liveDev().getBoundingClientRect();
+    const s1 = u.slots[0].scale || s;
+    const c1 = { x: r1.left + r1.width / 2, y: r1.top + r1.height / 2 };
+    // Closing: the fit changes while the phone settles. Opening: early, so the growing phone stays in view.
+    const fitAt = (t) => door(dir === 'close' ? seg(t, 560, 760) : seg(t, 0, 560));
+    await new Promise((done) => {
+      let last = performance.now();
+      const step = (now) => {
+        const dt = Math.min(48, now - last); last = now;
+        run.t = Math.max(0, Math.min(run.tl.total, run.t + (run.rev ? -dt : dt)));
+        const p = run.tl.pose(run.t);
+        const k = fitAt(run.t), sc = lerp(s, s1, k);
+        place(sc, { x: lerp(c0.x, c1.x, k), y: lerp(c0.y, c1.y, k) });
+        const innerLit = dir === 'close' ? 1 : (innerStill ? p.wake : 0);
+        poseRig(rig, p, innerLit);
+        syncHingeUi(u, p.hinge);
+        // Wake: the live screen fades up riding the phone while the 3D phone fades away.
+        const w = run.rev ? 0 : p.wake;
+        // Re-assert every frame: a layout pass (a resize, a late fit) may rewrite the unit's classes.
+        if (w <= 0) hide(true);
+        if (w > 0) {
+          u.el.classList.remove('fold-live-hidden');
+          rideLive(u, rig, p, sc, dir === 'open');
+          liveDev().style.opacity = String(w);
+          rig.root.style.opacity = String(1 - clamp01((w - 0.4) / 0.6));
+        }
+        if (!run.rev && run.t >= run.tl.total) return done();
+        if (run.rev && run.t <= 0) return done();
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    if (run.rev) {
+      // Sent back before it finished: the live device returns to where it started.
+      view.hinge = from; save();
       render({ animate: false });
-      hideLive(true);
-      await frames(1);
-      const devRect = u.slots[0].device.getBoundingClientRect();
-      const sI = u.slots[0].scale || scale;
-      const open = rectFor(rig, devRect, sI);
-      // 3. Open the hinge while the phone slides to where the open screen will be. The inner screen
-      //    switches on once the phone is partly open.
-      const lit = !!(innerShot && innerShot.key === key);
-      await tween(FOLD.hinge, (t) => {
-        const m = ease(clamp01(t / ((rig.port ? 2.2 : 1.6) * FOLD.morph / FOLD.hinge)));
-        placeRig(rig, lerp(startClosed.x, open.x, m), lerp(startClosed.y, open.y, m), lerp(scale, sI, m));
-        if (rig.port) rig.turn(90 * m);
-        const angle = 180 * ease(t);
-        poseRig(rig, { angle, p: 1 - t, screenOn: lit ? clamp01((angle - 40) / 60) : 0 });
-        syncHingeUi(u, angle);
-      });
-      await wake(u, rig, () => {});
     }
   } finally {
     rig?.root.remove();
-    hideLive(false);
-    u.el.querySelectorAll('.device').forEach((d) => { d.style.opacity = ''; d.style.filter = ''; });
-    folding = false;
+    hide(false);
+    const sl = u.slots[0];
+    if (sl) { sl.el.style.transform = ''; sl.el.style.transformOrigin = ''; sl.device.style.opacity = ''; }
+    foldRun = null;
     render({ animate: false });
   }
-}
-
-// The live screen fades up from black while the 3D phone fades away, so the hand-off can't be seen.
-async function wake(u, rig, each) {
-  const dev = u.slots[0].device;
-  u.el.classList.remove('fold-live-hidden');
-  dev.style.opacity = '0';
-  await tween(FOLD.wake, (t) => {
-    each(t);
-    const k = easeOut(t);
-    dev.style.opacity = String(k);
-    dev.style.filter = `brightness(${lerp(0.25, 1, k)})`;
-    rig.root.style.opacity = String(1 - clamp01((t - 0.35) / 0.65));
-  });
 }
 
 function syncHingeUi(u, angle) {
   const ctl = u.el.querySelector('.fold-ctl');
   if (!ctl) return;
-  ctl.querySelector('.hinge').innerHTML = hingeSvg(angle);
+  poseGlyph(ctl.querySelector('.hinge'), angle);
   ctl.querySelector('.deg').textContent = `${Math.round(angle)}°`;
   ctl.querySelector('input').value = String(Math.round(angle));
 }
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- Talking to the extension's background (screenshots) ----------

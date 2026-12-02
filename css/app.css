@@ -302,11 +302,27 @@ body:not(.show-status) .status { display: none; }
 .fold-ctl { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 4px 10px; width: min(100%, 520px); margin-top: -4px; }
 .fold-ctl .fold-btn { height: 28px; padding: 0 14px; background: var(--gold); border-color: var(--gold); color: #2B1E00; }
 .fold-ctl .fold-btn:hover { background: var(--gold-soft); }
-.fold-ctl .hinge { color: var(--text-2); display: grid; }
 .fold-ctl input[type=range] { width: 100%; accent-color: var(--gold); }
 .fold-ctl .deg { color: var(--text); font-weight: 600; min-width: 3.2em; text-align: right; }
 .fold-ctl .fold-note { grid-column: 1 / -1; color: var(--text-3); font-size: 11.5px; text-align: center; }
-.fold-shade { position: absolute; pointer-events: none; z-index: 1; transition: background .2s; }
+.fold-shade { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.fold-shade b { position: absolute; top: 0; bottom: 0; width: 50%; opacity: 0; }
+.fold-shade .fs-turn { left: 0; background: #000; }
+.fold-shade .fs-cast { left: 50%; background: linear-gradient(90deg, #000, rgba(0, 0, 0, .7) 35%, rgba(0, 0, 0, .25)); }
+.fold-shade.port b { left: 0; right: 0; width: auto; height: 50%; bottom: auto; }
+.fold-shade.port .fs-cast { top: 50%; background: linear-gradient(180deg, #000, rgba(0, 0, 0, .7) 35%, rgba(0, 0, 0, .25)); }
+/* The angle glyph: a 56 px fold rig with blank glass */
+.fold-ctl .hinge.mini { --turn: 0deg; width: 56px; height: 36px; perspective: 260px; display: grid; place-items: center; }
+.mini-body { position: relative; width: 44px; height: 28px; transform-style: preserve-3d; transform: rotateX(40deg) rotateY(-24deg) rotateZ(-10deg); }
+.mini-half { position: absolute; top: 0; width: 22px; height: 28px; transform-style: preserve-3d; }
+.mini-half.r { left: 22px; background: #262930; border-radius: 0 3px 3px 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); overflow: hidden; }
+.mini-half.l { left: 0; transform-origin: 100% 50%; transform: rotateY(var(--turn)); }
+.mini-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; outline: 1px solid transparent; }
+.mini-face.front { background: #262930; border-radius: 3px 0 0 3px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); overflow: hidden; }
+.mini-face.back { background: #3A3D44; border-radius: 0 3px 3px 0; transform: rotateY(180deg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+.mini-shade, .mini-cast { position: absolute; inset: 0; opacity: 0; }
+.mini-shade { background: #000; }
+.mini-cast { background: linear-gradient(90deg, #000, rgba(0, 0, 0, .25)); }
 .slot .device { perspective: 2400px; }
 
 /* ---------- Menus, sheets, toast ---------- */
@@ -569,45 +585,50 @@ body:has(.shots:not([hidden])) .toast { bottom: auto; top: calc(var(--tb-h) + 14
 .news ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .news code { font-size: 12px; background: var(--ink-1); padding: 1px 5px; border-radius: 4px; }
 
-/* ---------- The fold (3D layer used only while the Duo closes or opens) ---------- */
+/* ---------- The fold (3D layer used only while the Duo closes or opens) ----------
+   Crisp by construction: only transform and opacity move, no filter or blur on anything that moves; every
+   shade and shadow is a pre-drawn layer whose opacity changes. */
+:root { --ease-door: cubic-bezier(0.22, 1, 0.36, 1); --ease-door-out: cubic-bezier(0.5, 0, 0.9, 0.4); }
 .unit.fold-live-hidden .device { visibility: hidden; }
 .fold-fx { position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; }
-.fx-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.fx-cam { position: absolute; left: 0; top: 0; perspective: 2600px; perspective-origin: 50% 40%; }
-.fx-rig { position: relative; transform-style: preserve-3d; transform-origin: 50% 50%; }
-.fx-half { position: absolute; top: 0; left: 0; transform-style: preserve-3d; }
+.fx-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.fx-cam { position: absolute; left: 0; top: 0; perspective-origin: 50% 45%; transform-origin: 50% 50%; transform-style: preserve-3d; }
+.fx-body { position: relative; transform-style: preserve-3d; transform-origin: 50% 50%; }
+.fx-half { position: absolute; top: 0; transform-style: preserve-3d; }
 .fx-face { position: absolute; left: 0; top: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.fx-face.front { background: #08090B; box-shadow: inset 0 0 0 1.5px #3E4048, inset 0 0 0 3px #0B0C0F; }
-.fx-face.back { background: linear-gradient(150deg, #4C4F58 0%, #34363D 45%, #24262C 100%); box-shadow: inset 0 0 0 1.5px #6A6D75, inset 0 0 0 4px #2A2C32; }
+.fx-face.turning { outline: 1px solid transparent; } /* keeps turning edges antialiased in Chrome */
+/* Titanium frame: the glass sits in a black border with a 1 px lit rim */
+.fx-face.front { background: #0E0E10; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), inset 0 0 0 3px #0B0C0F; }
+.fx-face.back { background: linear-gradient(150deg, #4C4F58 0%, #34363D 45%, #24262C 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), inset 0 0 0 4px #2A2C32; }
 .fx-glass { position: absolute; background-color: #000; background-repeat: no-repeat; overflow: hidden; }
+/* The inner display is matte: a broad, faint reflection that drifts as the half turns */
+.fx-matte { position: absolute; inset: -20% -40%; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .035) 50%, transparent 70%); }
 .fx-off { position: absolute; inset: 0; background: #000; opacity: 0; }
-.fx-sheen {
-  --sheen: -40%;
-  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
-  background: linear-gradient(112deg, transparent calc(var(--sheen) - 24%), rgba(255, 255, 255, .16) var(--sheen), transparent calc(var(--sheen) + 24%));
-}
 .fx-shade { position: absolute; inset: 0; background: #000; opacity: 0; border-radius: inherit; pointer-events: none; }
+/* The left half's shadow falling across the right half, darkest by the hinge */
+.fx-cast { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, .7) 35%, rgba(0, 0, 0, .25) 100%); }
+/* The crease: a 1 px dark line with a soft highlight beside it (opacity 1 = the 5% peak) */
+.fx-crease { position: absolute; left: 0; top: 0; bottom: 0; width: 13px; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .9) 0 1px, rgba(255, 255, 255, .05) 1px, transparent 13px); }
 .fx-edge {
   position: absolute; display: block; backface-visibility: visible;
   background: linear-gradient(90deg, #4D5057, #A9ACB4 38%, #CDD0D6 50%, #8D9098 64%, #45474E);
 }
 .fx-edge.c { background: linear-gradient(90deg, #4D5057, #B3B6BE 45%, #7E8189); }
-.fx-camera { position: absolute; left: 34px; top: 34px; width: 150px; height: 150px; border-radius: 42px; background: #1A1B20; box-shadow: inset 0 0 0 2px #4A4D55, 0 2px 0 rgba(255, 255, 255, .06); }
+.fx-camera { position: absolute; right: 34px; top: 34px; width: 150px; height: 150px; border-radius: 42px; background: #1A1B20; box-shadow: inset 0 0 0 2px #4A4D55, 0 2px 0 rgba(255, 255, 255, .06); }
 .fx-camera::before, .fx-camera::after { content: ""; position: absolute; width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #2F3A55, #07080B 65%); box-shadow: 0 0 0 4px #2A2C33; }
 .fx-camera::before { left: 18px; top: 18px; }
 .fx-camera::after { right: 18px; bottom: 18px; }
-.fx-cover { --on: 0; position: absolute; overflow: hidden; background: linear-gradient(140deg, #16171D 0%, #07080A 55%, #0D0E12 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
-.fx-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(125deg, rgba(255, 255, 255, .07) 0%, transparent 38%); pointer-events: none; }
-.fx-cover::before {
-  content: ""; position: absolute; inset: 0; opacity: var(--on);
-  background: radial-gradient(120% 80% at 30% 15%, #6B7FD0 0%, #2C356E 45%, #0B0F26 100%);
-}
+/* The cover is glossy glass: black when asleep, the still of the live cover when opening */
+.fx-cover { position: absolute; overflow: hidden; background: #050506; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.fx-cover-still { position: absolute; inset: 0; opacity: 0; background-repeat: no-repeat; }
+.fx-cover-sheen { position: absolute; top: -10%; bottom: -10%; left: 0; width: 120px; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .08) 50%, transparent); }
 .fx-island { position: absolute; left: 50%; top: 14px; translate: -50% 0; width: 118px; height: 34px; border-radius: 17px; background: #000; z-index: 1; }
-.fx-hinge {
-  position: absolute; opacity: 0; border-radius: 999px; transform-origin: 50% 50%;
-  background: linear-gradient(90deg, #2A2C31, #8E9199 30%, #D2D5DB 48%, #7A7D85 66%, #24262B);
-}
+/* Matte hinge cover, no highlight */
+.fx-hinge { position: absolute; opacity: 0; border-radius: 999px; background: #2B2C30; transform-origin: 50% 50%; }
+/* Contact shadow: a pre-drawn soft ellipse; only its transform and opacity change */
 .fx-shadow {
-  position: absolute; left: 6%; top: 93%; width: 88%; height: 9%; border-radius: 50%; transform-origin: 0 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, .55), transparent); filter: blur(14px);
+  position: absolute; left: 2%; top: 88%; width: 96%; height: 20%; transform-origin: 0 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .55), rgba(0, 0, 0, .25) 55%, transparent);
 }

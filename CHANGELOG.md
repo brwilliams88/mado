@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.4 · 2026-12-01 · The fold, rebuilt to the new design spec
+
+- The Duo fold now follows the v0.5 design spec: the left half swings toward you and carries the cover screen on its back, the right half stays put, and everything is driven by one hinge angle. Closing takes 0.9 seconds: the phone lifts toward you, swings, shuts with a small click, slides to the middle and wakes the cover. Opening takes 0.8: the magnets let go slowly, it flies open and lands flat, and the inner screen wakes as it lands.
+- Click Fold or Unfold again mid-fold and it reverses from wherever it is.
+- Crisper: only position and opacity animate, with no blur or filters on anything moving, and the phone is 3.2% of its width thick with a hair of air between the halves when shut. The inner display is matte, the cover is glossy with one band of light crossing it, and the hinge cover is matte.
+- The phone glides to the size and place Mado shows next while it moves, so a tall portrait Duo never spills off the stage.
+- Fold lab: the angle glyph by the slider is now a small 3D copy of the phone that turns as you drag, and the flat preview's shading uses the same light as the 3D fold. With reduced motion on, folding is a quick crossfade.
+
 ## v0.4.3 · 2026-12-01 · The Duo folds like the real phone
 
 - Fold and Unfold in the Fold lab now play a 3D fold of the iPhone Duo: two halves with real thickness, titanium edges and rounded corners, a crisp picture of the live screen split across them, light and a sheen moving over the glass as the half swings toward you, and a slight camera tilt so you feel the depth.
