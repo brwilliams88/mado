@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.5.0 · 2026-12-01 · Yoi: the room at evening
+
+- A new look, built from the Yoi design direction. The title bar and the shelf are now a dark wooden frame with a lit hinoki edge, so the stage reads as a window opening onto a dim tatami room. The shelf is docked full width along the bottom, like a sill.
+- Every device sits in a flat neutral pool, so the room never tints an app's colors. Gold now only means lit: the leader, what's chosen, the main button.
+- Mirror's leader gets a thin gold ring with a gap around the bezel, and its pool brightens slightly (no glow). Its caption gains a gold dot and the word Leader, so you can tell without color.
+- Checks outlines and review marks have dark keylines so they stay visible on any app, with numbered badges on their corners.
+- Segmented controls are grooves with a panel that slides to your choice. Menus wipe open like a sliding door and sit just below the title bar or just above the shelf. Sheets slide in from the right. Toasts and the update notice are slips of lit paper.
+- The screenshot tray fills the window, with flat neutral wells around each shot. Review findings read more easily.
+- When a screen is loading or your dev server is down, the screen closes like a shoji. When the server is down, one card says so, with Reload and Switch to Live.
+- New icons drawn like joinery (thin, square-cut lines), including a carpenter's square for Checks and corner brackets for Fit. There's a new app icon and favicon: a round window into a lit room.
+- The wordmark and titles use Shippori Mincho (a 9 KB subset). The rest stays the system font, with steady numbers.
+- A first-run welcome of three cards, shown once.
+- Subtle tatami, paper and wood textures that you can't see unless you look for them. They switch off with Increase Contrast.
+
 ## v0.4.4 · 2026-12-01 · The fold, rebuilt to the new design spec
 
 - The Duo fold now follows the v0.5 design spec: the left half swings toward you and carries the cover screen on its back, the right half stays put, and everything is driven by one hinge angle. Closing takes 0.9 seconds: the phone lifts toward you, swings, shuts with a small click, slides to the middle and wakes the cover. Opening takes 0.8: the magnets let go slowly, it flies open and lands flat, and the inner screen wakes as it lands.

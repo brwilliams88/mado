@@ -1,4 +1,4 @@
-<p align="center"><img src="icons/icon-mac-512.png" width="128" alt="Mado icon: a round shoji window whose lattice splits the light into a phone, a tablet and a laptop"></p>
+<p align="center"><img src="icons/icon-mac-512.png" width="128" alt="Mado icon: a round window in a dark wall, looking into a lit tatami room, with one upright bar and one crossbar"></p>
 
 <h1 align="center">Mado</h1>
 <p align="center"><b>See your app on every screen at once.</b><br>窓 (mado) means window.</p>
@@ -16,7 +16,7 @@ Mado is a small tool that lives in the Mac Dock and loads any of my apps inside 
 - **Mac window you can drag.** Resize by the edge or corner and watch the size; a ruler above the window lights up the app's breakpoint band. Presets for MacBook and Studio Display sizes, or "just under each breakpoint."
 - **Safe areas and the Dynamic Island**, drawn over each screen, plus a status bar and home indicator, so you can see what the notch covers.
 - **Real size.** Shows each device at its physical size on your Mac's screen, for checking tap targets.
-- **Dev server down?** Mado says so on the screen with the command to start it, keeps checking, and loads the app as soon as it's up.
+- **Dev server down?** Every screen closes like a shoji and one card says which server isn't answering, with Reload and Switch to Live. Mado keeps checking and opens the window as soon as it's up.
 - **New version shipped?** Mado watches the live app's version file (like `sw.js`) and reloads every screen when it changes.
 - **Pop out** any device into its own browser window at exactly that size, for apps that refuse to load in a frame.
 - **Links that reopen the view.** The address bar holds the app, source, path and devices, so a copied link brings back the same layout.
@@ -125,4 +125,4 @@ Run it locally: `python3 -m http.server 4545`, then open http://localhost:4545.
 
 ## Brand
 
-Indigo (ai-iro) for the chrome so every app's own colors read true, and yamabuki gold for whatever is lit. Source colors mean something: green is Live, wisteria is Preview, sky blue is Local. The icon is a marumado, a round shoji window; its lattice splits the light into a phone, a tablet and a laptop. Master art: `brand/mado-icon.svg`.
+Yoi (宵, early evening): you stand on the dark side of a wall and look through a window into a low-lit tatami room. The frame is wood in shadow with a lit hinoki edge, the mat is nearly neutral, and every device sits in a flat neutral pool (ma) so an app's own colors read true. The screens are the brightest things in the room, and gold means lit: the leader, the current selection, the primary action. Source colors mean something: green is Live, wisteria is Preview, sky blue is Local, and a hollow ring is any URL. Display type is Shippori Mincho (a 9 KB subset); everything else is the system font. The icon is a marumado: a round window in a dark wall, paper light above and tatami below, split by one upright and one crossbar. Master art: `brand/mado-icon.svg`. Textures are small grayscale tiles generated in code (`textures/`), each kept below a visible threshold, and the room stands without them.
