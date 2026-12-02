@@ -1,23 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Mado: a round window (marumado) in a dark wall, looking into a lit tatami room.
+       Chosen from ChatGPT concept rounds (art/), redrawn as vector so it is sharp at every size. -->
   <defs>
-    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C241C"/><stop offset="1" stop-color="#16120E"/></linearGradient>
-    <radialGradient id="glow" cx="512" cy="500" r="520" gradientUnits="userSpaceOnUse"><stop offset="0.66" stop-color="#F2B035" stop-opacity="0.42"/><stop offset="0.8" stop-color="#F2B035" stop-opacity="0.08"/><stop offset="1" stop-color="#F2B035" stop-opacity="0"/></radialGradient>
-    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7CF86"/><stop offset="1" stop-color="#D79A4A"/></linearGradient>
-    <radialGradient id="paper" cx="600" cy="560" r="460" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF3C9"/><stop offset="0.55" stop-color="#FBDD95"/><stop offset="1" stop-color="#EEB967"/></radialGradient>
-    <linearGradient id="floor" x1="0" y1="640" x2="0" y2="890" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#C4B866"/><stop offset="1" stop-color="#8C8640"/></linearGradient>
-    <pattern id="weave" width="1024" height="22" patternUnits="userSpaceOnUse"><rect width="1024" height="2" y="20" fill="#5E5A2A" fill-opacity="0.22"/></pattern>
-    <clipPath id="view"><circle cx="512" cy="512" r="370"/></clipPath>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A2A1E"/><stop offset="1" stop-color="#21170F"/></linearGradient>
+    <radialGradient id="glow" cx="512" cy="512" r="520" gradientUnits="userSpaceOnUse"><stop offset="0.7" stop-color="#F2B035" stop-opacity="0.22"/><stop offset="0.86" stop-color="#F2B035" stop-opacity="0.04"/><stop offset="1" stop-color="#F2B035" stop-opacity="0"/></radialGradient>
+    <linearGradient id="rim" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#FFD58A"/><stop offset="0.5" stop-color="#F3B460"/><stop offset="1" stop-color="#DE9440"/></linearGradient>
+    <radialGradient id="paper" cx="600" cy="600" r="470" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFEA9E"/><stop offset="0.55" stop-color="#F8D58A"/><stop offset="1" stop-color="#EDB563"/></radialGradient>
+    <linearGradient id="floor" x1="0" y1="660" x2="0" y2="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#BDB352"/><stop offset="1" stop-color="#918A3A"/></linearGradient>
+    <pattern id="weave" width="1024" height="18" patternUnits="userSpaceOnUse"><rect width="1024" height="3" y="15" fill="#5B5626" fill-opacity="0.28"/><rect width="1024" height="1.5" y="2" fill="#E6DA8A" fill-opacity="0.25"/></pattern>
+    <radialGradient id="shade" cx="512" cy="512" r="400" gradientUnits="userSpaceOnUse"><stop offset="0.86" stop-color="#5A3518" stop-opacity="0"/><stop offset="1" stop-color="#5A3518" stop-opacity="0.35"/></radialGradient>
+    <clipPath id="view"><circle cx="512" cy="512" r="386"/></clipPath>
   </defs>
   <rect width="1024" height="1024" fill="url(#wall)"/>
   <circle cx="512" cy="512" r="512" fill="url(#glow)"/>
-  <circle cx="512" cy="512" r="392" fill="url(#rim)"/>
+  <circle cx="512" cy="512" r="440" fill="url(#rim)"/>
+  <circle cx="512" cy="512" r="438" fill="none" stroke="#FFE7B8" stroke-opacity="0.45" stroke-width="3"/>
   <g clip-path="url(#view)">
-    <rect x="130" y="130" width="764" height="770" fill="url(#paper)"/>
-    <rect x="130" y="130" width="230" height="770" fill="#E9B56A" fill-opacity="0.28"/>
-    <rect x="374" y="640" width="520" height="260" fill="url(#floor)"/>
-    <rect x="374" y="640" width="520" height="260" fill="url(#weave)"/>
-    <circle cx="512" cy="512" r="364" fill="none" stroke="#3A2410" stroke-opacity="0.22" stroke-width="14"/>
-    <rect x="352" y="130" width="22" height="770" fill="#5A3518"/>
-    <rect x="374" y="618" width="520" height="22" fill="#5A3518"/>
+    <rect x="120" y="120" width="784" height="784" fill="url(#paper)"/>
+    <rect x="388" y="664" width="520" height="250" fill="url(#floor)"/>
+    <rect x="388" y="664" width="520" height="250" fill="url(#weave)"/>
+    <rect x="120" y="120" width="784" height="784" fill="url(#shade)"/>
+    <rect x="354" y="120" width="34" height="790" fill="#4E2E16"/>
+    <rect x="388" y="634" width="520" height="30" fill="#4E2E16"/>
   </g>
+  <circle cx="512" cy="512" r="387" fill="none" stroke="#9A5E24" stroke-opacity="0.55" stroke-width="5"/>
 </svg>
