@@ -2416,6 +2416,35 @@ if (EXT && EXT < EXT_WANT) setTimeout(() => showNote(`Your Mado extension is ${E
   if (app.note && (currentSource() === 'live' || !app.sources.live)) showNote(app.note);
 }
 
+// ---------- First run: three cards of lit washi, shown once and never again ----------
+const WELCOME = [
+  { title: 'Welcome to Mado 窓', body: 'Mado means window. This one looks into the apps you build. Pick an app up top and it shows up in the room.', next: 'Next' },
+  { title: 'Set out some devices', body: 'The shelf holds the phone, the iPad mini, the Duo, the Mac and the Chromebook. Choose One to focus on a single screen, or Many to see them side by side.', next: 'Next' },
+  { title: 'Then look closer', body: 'Mirror makes every screen follow the one you tap. Checks marks layout problems. Shoot takes screenshots, and Claude can review them for you.', next: 'Open the window' },
+];
+function firstRun() {
+  try { if (localStorage.getItem('mado.welcomed')) return; } catch { return; }
+  let i = 0;
+  const done = () => { try { localStorage.setItem('mado.welcomed', '1'); } catch { /* private mode */ } card.remove(); };
+  const card = h('section', { class: 'welcome', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'welcome-title' });
+  const paint = () => {
+    const c = WELCOME[i];
+    card.innerHTML = '';
+    const steps = h('div', { class: 'welcome-steps', 'aria-label': `Step ${i + 1} of 3` }, ...WELCOME.map((_, k) => h('i', { class: k === i ? 'on' : '' })));
+    const next = h('button', { class: 'welcome-next', onclick: () => { if (i < 2) { i++; paint(); } else done(); } }, c.next);
+    const title = h('h2', { id: 'welcome-title' });
+    const kanji = c.title.match(/^(.*?)\s*(窓)$/);
+    if (kanji) title.append(kanji[1], ' ', h('span', { class: 'kanji', lang: 'ja' }, kanji[2])); else title.textContent = c.title;
+    card.append(steps, title, h('p', {}, c.body), h('div', { class: 'welcome-acts' },
+      i < 2 ? h('button', { class: 'welcome-skip', onclick: done }, 'Skip') : h('span'), next));
+    next.focus({ preventScroll: true });
+  };
+  card.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(); } });
+  document.body.append(card);
+  paint();
+}
+setTimeout(firstRun, 600);
+
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

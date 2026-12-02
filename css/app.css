@@ -68,6 +68,11 @@
   --bezel-edge: var(--bezel-rim);
   --gold-glow: var(--gold-wash);
 
+  /* Textures: small grayscale tiles, strength baked in, blended soft-light so they take their color from CSS */
+  --weave: url("../textures/tatami-weave.webp");
+  --grain: url("../textures/wood-grain.webp");
+  --fiber: url("../textures/washi-fiber.webp");
+
   --tb-x: env(titlebar-area-x, 0px);
   --tb-w: env(titlebar-area-width, 100%);
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", sans-serif;
@@ -77,6 +82,10 @@
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
 }
+html[data-textures="off"] { --weave: none; --grain: none; --fiber: none; }
+/* With the weave off, a CSS fallback keeps the mat from reading as flat paint */
+html[data-textures="off"] body[data-stage="dusk"] .stage { --weave: repeating-linear-gradient(to bottom, rgba(255, 255, 255, .02) 0 1px, transparent 1px 6px); }
+@media (prefers-contrast: more) { :root { --weave: none; --grain: none; --fiber: none; } }
 
 @font-face {
   font-family: "Shippori Mincho"; font-style: normal; font-weight: 600; font-display: swap;
@@ -97,9 +106,10 @@ svg { display: block; }
 
 .titlebar, .shelf {
   background-color: var(--wood-0);
-  background-image: var(--grain, none), linear-gradient(to top, rgba(255, 240, 214, 0.04), transparent 50%);
+  background-image: linear-gradient(to top, rgba(255, 240, 214, 0.04), transparent 50%), var(--grain, none);
+  background-size: auto, 512px 128px; background-blend-mode: normal, soft-light;
 }
-.shelf { background-image: var(--grain, none), linear-gradient(to bottom, rgba(255, 240, 214, 0.04), transparent 50%); }
+.shelf { background-image: linear-gradient(to bottom, rgba(255, 240, 214, 0.04), transparent 50%), var(--grain, none); }
 .rail-shadow { position: fixed; left: 0; right: 0; height: 24px; z-index: 19; pointer-events: none; }
 .rail-shadow.top { top: var(--bar-h); background: linear-gradient(rgba(0, 0, 0, .38), transparent); }
 .rail-shadow.bottom { bottom: var(--sill-h); background: linear-gradient(to top, rgba(0, 0, 0, .38), transparent); }
@@ -205,11 +215,12 @@ body[data-stage="dusk"] .stage {
   background-color: var(--stage);
   background-image:
     linear-gradient(100deg, var(--light), transparent 55%),
-    var(--weave, repeating-linear-gradient(to bottom, rgba(255, 255, 255, .02) 0 1px, transparent 1px 6px)),
     linear-gradient(to bottom, transparent 168px, var(--heri) 168px 179.5px, rgba(0, 0, 0, .5) 179.5px 180.5px, var(--heri) 180.5px 192px, transparent 192px),
-    linear-gradient(to right, transparent 359.5px, rgba(0, 0, 0, .22) 359.5px 360.5px, transparent 360.5px);
-  background-size: 100% 100%, var(--weave-size, 100% 6px), 100% 360px, 720px 100%;
-  background-position: 0 0, 0 0, 0 calc(50% + 180px), calc(50% + 360px) 0;
+    linear-gradient(to right, transparent 359.5px, rgba(0, 0, 0, .22) 359.5px 360.5px, transparent 360.5px),
+    var(--weave);
+  background-size: 100% 100%, 100% 360px, 720px 100%, 256px 256px;
+  background-position: 0 0, 0 calc(50% + 180px), calc(50% + 360px) 0, 0 0;
+  background-blend-mode: normal, normal, normal, soft-light;
   background-attachment: local;
 }
 body[data-stage="day"] .stage { background: radial-gradient(120% 90% at 50% 20%, #ECE8E0, #D3CEC4); --ma: #E4E0D8; --ma-lit: #EAE6DE; }
@@ -470,7 +481,7 @@ body.shooting .shoji { visibility: hidden; }
 /* ---------- Menus, sheets, toasts, buttons ---------- */
 
 /* Washi in shadow: panels, menus, sheets */
-.menu, .sheet, .shots { background-color: var(--ink-1); background-image: var(--fiber, none); }
+.menu, .sheet, .shots, .shoji, .closed-card { background-color: var(--ink-1); background-image: var(--fiber, none); background-size: 256px 256px; background-blend-mode: soft-light; }
 
 .menu {
   position: fixed; z-index: 50; min-width: 220px; max-width: 340px; max-height: 70vh; overflow: auto; padding: 4px;
@@ -498,7 +509,7 @@ body.shooting .shoji { visibility: hidden; }
 /* Toasts: a slip of lit washi, 16 px above the sill */
 .toast {
   position: fixed; left: 50%; bottom: calc(var(--sill-h) + 16px); translate: -50% 0; z-index: 60; max-width: 420px; padding: 8px 14px; border-radius: var(--r-1);
-  background-color: var(--washi); background-image: var(--fiber-lit, none); color: var(--sumi); font: 500 12px/16px var(--sans);
+  background-color: var(--washi); color: var(--sumi); font: 500 12px/16px var(--sans);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
 .toast.error { box-shadow: inset 3px 0 0 var(--beni-deep), 0 8px 24px rgba(0, 0, 0, .45); padding-left: 17px; }
@@ -580,6 +591,27 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: v
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .sheet[open], .shots:not([hidden]), .toast.show { animation: fade-in 120ms linear !important; }
 }
+
+/* ---------- First run: lit washi cards ---------- */
+.welcome {
+  position: fixed; left: 50%; top: calc(var(--bar-h) + (100vh - var(--bar-h) - var(--sill-h)) / 2); translate: -50% -50%; z-index: 40; width: min(400px, calc(100vw - 32px));
+  padding: 22px 24px 18px; border-radius: var(--r-1); background-color: var(--washi); color: var(--sumi-2);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .55); animation: toast-in 200ms var(--ease-door);
+}
+.welcome h2 { margin: 12px 0 8px; font: 600 28px/36px var(--mincho); color: var(--sumi); }
+.welcome h2 .kanji { color: var(--sumi-2); }
+.welcome p { margin: 0 0 20px; font: 400 15px/24px var(--sans); color: var(--sumi-2); }
+/* The step marker: three small lattice panes, the current one filled */
+.welcome-steps { display: flex; gap: 2px; }
+.welcome-steps i { width: 14px; height: 18px; box-shadow: inset 0 0 0 1.5px var(--sumi); }
+.welcome-steps i.on { background: var(--sumi); }
+.welcome-acts { display: flex; justify-content: space-between; align-items: center; }
+.welcome-next { height: 32px; padding: 0 16px; border: 0; border-radius: var(--r-2); background: var(--sumi); color: var(--washi); font: 500 12px/16px var(--sans); }
+.welcome-next:hover { background: #2E2C29; }
+.welcome-skip { height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-2); background: transparent; color: var(--sumi-2); font: 500 12px/16px var(--sans); }
+.welcome-skip:hover { background: rgba(26, 25, 23, .08); color: var(--sumi); }
+.welcome :focus-visible { outline: 2px solid var(--sumi); outline-offset: 2px; }
+body.shooting .welcome { visibility: hidden; }
 
 /* ---------- Screenshots ---------- */
 
@@ -744,7 +776,7 @@ body.shoot-clean .screen { border-radius: 0 !important; }
 .update {
   position: fixed; top: calc(var(--bar-h) + 16px); left: 50%; translate: -50% 0; z-index: 26;
   display: flex; align-items: center; gap: 10px; max-width: min(640px, calc(100vw - 32px)); padding: 6px 6px 6px 14px;
-  border-radius: var(--r-1); background-color: var(--washi); background-image: var(--fiber-lit, none); color: var(--sumi);
+  border-radius: var(--r-1); background-color: var(--washi); color: var(--sumi);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
 .update[hidden] { display: none; }
