@@ -109,8 +109,8 @@ function natural(view) {
 function computeFit() {
   if (frozenScale) return frozenScale;
   const stage = $('#stage');
-  const W = stage.clientWidth - 80;
-  const H = stage.clientHeight - 40 - 120;
+  const W = stage.clientWidth - 96;
+  const H = stage.clientHeight - 96;
   // A caption can be wider than a small, scaled-down phone, so it sets each unit's minimum width.
   const items = shown().map(({ key, view }) => {
     const cap = units.get(key)?.caption;
@@ -601,12 +601,15 @@ function renderCaption(u) {
   const s = screenOf(view, whiches[0]);
   const c = u.caption;
   c.innerHTML = '';
+  const leads = mirrorOn() && u.slots.includes(leader);
+  if (leads) c.append(h('span', { class: 'lead-dot', 'aria-hidden': 'true' }));
   c.append(h('span', { class: 'name' }, dev.name));
+  if (leads) c.append(h('span', { class: 'lead-word', title: 'Your taps here play on every screen' }, 'Leader'));
   if (dev.owner) c.append(h('span', { class: 'owner' }, `${dev.owner}'s`));
   if (whiches.length === 1) c.append(h('span', { class: 'sub' }, `${s.w} × ${s.h}`));
 
   if (mirrorOn()) {
-    if (u.slots.includes(leader)) c.append(h('span', { class: 'chip role-chip', title: 'Your taps here play on every screen' }, 'Leading'));
+    if (leads) { /* shown by the dot and the word Leader */ }
     else if (u.slots.some((sl) => sl.drift)) c.append(h('button', { class: 'chip drift-chip', title: `This screen no longer matches the leader. Restart every screen together.${u.slots.find((x) => x.lastMiss)?.lastMiss ? `\n(${u.slots.find((x) => x.lastMiss).lastMiss})` : ''}`, onclick: resync }, 'Out of step: Resync'));
   }
   const shownIssues = u.slots.flatMap((sl) => visibleIssues(sl));
@@ -757,13 +760,13 @@ function foldControls(u) {
   const st = foldState(view);
   if (!el) {
     el = h('div', { class: 'fold-ctl' });
-    const btn = h('button', { class: 'btn fold-btn' });
+    const btn = h('button', { class: 'btn primary fold-btn' });
     const range = h('input', { type: 'range', min: '0', max: '180', step: '1', 'aria-label': 'Hinge angle' });
     const glyph = hingeGlyph();
     const deg = h('span', { class: 'deg num' });
     const note = h('div', { class: 'fold-note' });
     btn.addEventListener('click', () => animateFold(u, foldState(u.view) === 'closed' ? 'open' : 'close'));
-    range.addEventListener('input', () => setHinge(u, +range.value));
+    range.addEventListener('input', () => { range.style.setProperty('--fill', `${(+range.value / 180) * 100}%`); setHinge(u, +range.value); });
     range.addEventListener('change', () => save());
     el.append(btn, glyph, range, deg, note);
   }
@@ -771,6 +774,7 @@ function foldControls(u) {
   btn.textContent = st === 'closed' ? 'Unfold' : 'Fold';
   poseGlyph(glyph, angle);
   if (document.activeElement !== range) range.value = String(angle);
+  range.style.setProperty('--fill', `${(angle / 180) * 100}%`);
   deg.textContent = `${angle}°`;
   note.textContent = POSTURE_TEXT[st];
   return el;
@@ -1124,6 +1128,7 @@ function syncHingeUi(u, angle) {
   poseGlyph(ctl.querySelector('.hinge'), angle);
   ctl.querySelector('.deg').textContent = `${Math.round(angle)}°`;
   ctl.querySelector('input').value = String(Math.round(angle));
+  ctl.querySelector('input').style.setProperty('--fill', `${(angle / 180) * 100}%`);
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1310,6 +1315,7 @@ function shotCards(b, style = shots.style) {
 
 function renderShots() {
   document.querySelectorAll('#shots-style button').forEach((btn) => btn.setAttribute('aria-checked', String(btn.dataset.style === shots.style)));
+  requestAnimationFrame(() => slideSegs($('#shots')));
   const latest = shots.batches[0];
   const small = shots.style === 'screen' && latest?.items.some((i) => i.small);
   $('#shots-hint').textContent = small ? 'Smaller than a real device screenshot. Zoom in (0 for 100%) before shooting for sharper images.' : '';
@@ -1681,7 +1687,7 @@ function appIcon(app, size = 22) {
 function renderChrome() {
   const app = currentApp();
   const src = currentSource();
-  const icon = state.adhoc ? appIcon({ name: 'URL', color: '#2A3A73', icon: 'icons/mark.svg' }) : appIcon(app);
+  const icon = state.adhoc ? appIcon({ name: 'URL', color: '#353330', icon: 'icons/mark.svg' }) : appIcon(app);
   $('#app-icon').replaceWith(Object.assign(icon, { id: 'app-icon' }));
   $('#app-name').textContent = state.adhoc ? 'Any URL' : app.name;
 
@@ -1694,9 +1700,9 @@ function renderChrome() {
       title: has ? app.sources[k] : `No ${SOURCE_LABELS[k]} address yet. Click to add one.`,
       onclick: () => chooseSource(k),
     }, SOURCE_LABELS[k]));
-    if (!has) srcs.lastChild.style.opacity = '.45';
   }
   $('#src-dot').style.setProperty('--c', SRC_COLOR[src]);
+  $('#src-dot').classList.toggle('url', !!state.adhoc);
   const urlEl = $('#url');
   if (document.activeElement !== urlEl) urlEl.value = currentUrl();
 
@@ -1738,6 +1744,21 @@ function renderChrome() {
   document.body.classList.toggle('show-status', state.statusBar);
   document.body.dataset.stage = state.stage;
   renderReadout();
+  slideSegs();
+}
+
+// Grooves: one panel slides along the track to the chosen segment.
+function slideSegs(root = document) {
+  for (const g of root.querySelectorAll('.sources, .seg')) {
+    const on = g.querySelector('[aria-checked="true"]');
+    if (!on || !g.offsetWidth) { g.classList.remove('slid'); continue; }
+    const first = !g.classList.contains('slid');
+    g.classList.toggle('no-slide', first);
+    g.style.setProperty('--tx', `${on.offsetLeft}px`);
+    g.style.setProperty('--tw', `${on.offsetWidth}px`);
+    g.classList.add('slid');
+    if (first) requestAnimationFrame(() => g.classList.remove('no-slide'));
+  }
 }
 
 function renderReadout() {
@@ -1751,9 +1772,9 @@ function renderReadout() {
     const sizes = whiches.map((w) => { const s = screenOf(v, w); return `${s.w} × ${s.h}`; }).join(' and ');
     const pct = Math.round((units.get('solo')?.slots[0]?.scale || lastFit) * 100);
     const dprs = [...new Set(whiches.map((w) => screenOf(v, w).dpr || dev.dpr))].map((x) => `@${x}x`).join(' and ');
-    r.innerHTML = `<b>${esc(dev.name)}</b>&ensp;${sizes}&ensp;${dprs}&ensp;<span style="color:var(--text-3)">at ${pct}%</span>`;
+    r.innerHTML = `<b>${esc(dev.name)}</b>&ensp;${sizes}&ensp;${dprs}&ensp;<span class="zoom">at ${pct}%</span>`;
   } else {
-    r.innerHTML = `<b>${state.views.length} screens</b>${mirrorOn() ? '&ensp;<span style="color:var(--gold-soft)">Mirroring</span>' : ''}&ensp;<span style="color:var(--text-3)">${state.zoom === 'fit' ? `at ${Math.round(lastFit * 100)}%` : zoomLabel()}</span>`;
+    r.innerHTML = `<b>${state.views.length} screen${state.views.length === 1 ? '' : 's'}</b>${mirrorOn() ? '&ensp;<span class="lit">Mirroring</span>' : ''}&ensp;<span class="zoom">${state.zoom === 'fit' ? `at ${Math.round(lastFit * 100)}%` : zoomLabel()}</span>`;
   }
 }
 
@@ -1791,16 +1812,31 @@ function openMenu(anchor, items, { align = 'start', above = false } = {}) {
   }
   m.hidden = false;
   menuFor = anchor;
+  document.querySelectorAll('[aria-expanded="true"]').forEach((x) => x.setAttribute('aria-expanded', 'false'));
+  if (anchor.hasAttribute?.('aria-haspopup')) anchor.setAttribute('aria-expanded', 'true');
   const r = anchor.getBoundingClientRect();
   const mw = m.offsetWidth, mh = m.offsetHeight;
   let left = align === 'end' ? r.right - mw : align === 'center' ? r.left + r.width / 2 - mw / 2 : r.left;
   left = Math.max(8, Math.min(innerWidth - mw - 8, left));
-  const top = above ? r.top - mh - 8 : r.bottom + 6;
+  // A menu hangs 4 px below the title bar's lit edge, or stands 4 px above the sill's.
+  const rail = anchor.closest('.titlebar, .shelf');
+  const top = rail?.classList.contains('shelf') ? rail.getBoundingClientRect().top - mh - 4
+    : rail ? rail.getBoundingClientRect().bottom + 4
+    : above ? r.top - mh - 8 : r.bottom + 6;
+  m.classList.remove('closing');
   m.style.left = `${left}px`;
   m.style.top = `${Math.max(8, top)}px`;
   m.querySelector('.item')?.focus();
 }
-function closeMenu() { $('#menu').hidden = true; menuFor = null; }
+function closeMenu() {
+  const m = $('#menu');
+  menuFor = null;
+  if (m.hidden) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { m.hidden = true; return; }
+  m.classList.add('closing');
+  document.querySelectorAll('[aria-expanded="true"]').forEach((x) => x.setAttribute('aria-expanded', 'false'));
+  setTimeout(() => { if (m.classList.contains('closing')) { m.hidden = true; m.classList.remove('closing'); } }, 100);
+}
 
 function appMenu(anchor) {
   const items = [{ head: 'Apps' }];
@@ -2154,9 +2190,10 @@ setInterval(checkDeploy, 30000);
 // ---------- Toast and note ----------
 
 let toastTimer;
-export function toast(msg) {
+export function toast(msg, { error = false } = {}) {
   const t = $('#toast');
   t.textContent = msg;
+  t.classList.toggle('error', error);
   t.hidden = false;
   t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
   clearTimeout(toastTimer);
@@ -2189,7 +2226,7 @@ async function fetchBuild() {
 
 async function checkForUpdate(manual = false) {
   const b = await fetchBuild();
-  if (!b) { if (manual) toast('Could not check for updates right now'); return; }
+  if (!b) { if (manual) toast('Could not check for updates right now', { error: true }); return; }
   if (!BUILD) { BUILD = b; if (manual) toast(`You have the latest Mado (${b.version})`); return; }
   if (b.sha === BUILD.sha) { if (manual) toast(`You have the latest Mado (${b.version})`); return; }
   seenBuild = b;
@@ -2248,7 +2285,7 @@ $('#reload').addEventListener('click', reloadAll);
 $('#open-tab').addEventListener('click', () => currentUrl() && window.open(currentUrl(), '_blank'));
 $('#copy-link').addEventListener('click', async () => {
   save();
-  try { await navigator.clipboard.writeText(location.href); toast('Link to this view copied'); } catch { toast('Copy failed. The link is in the address bar.'); }
+  try { await navigator.clipboard.writeText(location.href); toast('Link to this view copied'); } catch { toast('Copy failed. The link is in the address bar.', { error: true }); }
 });
 $('#settings').addEventListener('click', () => openAppsEditor(state.appId));
 $('#empty-edit').addEventListener('click', () => openAppsEditor(state.appId, currentSource()));

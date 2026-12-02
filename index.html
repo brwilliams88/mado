@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mado</title>
 <meta name="description" content="See your app on every screen at once: iPhone, iPad, iPhone Duo and Mac.">
-<meta name="theme-color" content="#151D3E">
+<meta name="theme-color" content="#171411">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mado">
@@ -19,24 +19,29 @@
 
 <header class="titlebar" id="titlebar">
   <div class="brand" title="Mado (窓, window)">
-    <img src="icons/mark.svg" alt="" width="22" height="22">
-    <span class="wordmark">Mado</span>
+    <img src="icons/mark.svg" alt="" width="20" height="20">
+    <span class="wordmark">Mado<span class="kanji" lang="ja">窓</span></span>
   </div>
+  <i class="kumiko" aria-hidden="true"></i>
 
   <button class="app-picker" id="app-picker" aria-haspopup="menu" title="Switch app (⌘K)">
     <span class="app-icon" id="app-icon"></span>
     <span class="app-name" id="app-name">App</span>
     <svg class="chev" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>
   </button>
+  <i class="kumiko" aria-hidden="true"></i>
 
   <div class="sources" id="sources" role="radiogroup" aria-label="Where the app loads from"></div>
+  <i class="kumiko" aria-hidden="true"></i>
 
   <form class="address" id="address" autocomplete="off">
     <span class="src-dot" id="src-dot" aria-hidden="true"></span>
     <input id="url" type="text" spellcheck="false" aria-label="Address" placeholder="Pick a source, or paste any URL">
   </form>
+  <i class="kumiko" aria-hidden="true"></i>
 
   <div class="readout" id="readout" aria-live="polite"></div>
+  <i class="kumiko" aria-hidden="true"></i>
 
   <div class="tools">
     <button class="icon-btn" id="reload" title="Reload every screen (⌘R)" aria-label="Reload every screen">
@@ -54,6 +59,8 @@
   </div>
 </header>
 
+<div class="rail-shadow top" aria-hidden="true"></div>
+<div class="rail-shadow bottom" aria-hidden="true"></div>
 <div class="note" id="note" hidden></div>
 <div class="update" id="update" role="status" aria-live="polite" hidden>
   <span class="update-dot" aria-hidden="true"></span>
@@ -66,7 +73,7 @@
 <main class="stage" id="stage" aria-label="Device previews">
   <div class="units" id="units"></div>
   <div class="empty" id="empty" hidden>
-    <img src="icons/mark.svg" alt="" width="72" height="72">
+    <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M10 3.2v17.6M10 13h11"/></svg>
     <p class="empty-title" id="empty-title">Nothing to load yet</p>
     <p class="empty-body" id="empty-body">Add a Live, Preview or Local address for this app, or paste any URL above.</p>
     <button class="btn" id="empty-edit">Add an address</button>
@@ -78,7 +85,9 @@
     <button role="radio" data-mode="one" title="One screen at a time (M)">One</button>
     <button role="radio" data-mode="many" title="Every chosen screen side by side (M)">Many</button>
   </div>
+  <i class="kumiko" aria-hidden="true"></i>
   <div class="devices" id="devices"></div>
+  <i class="kumiko" aria-hidden="true"></i>
   <div class="shelf-tools">
     <button class="tool mirror-tool" id="mirror" aria-pressed="false" title="Mirror my taps across screens (T)">
       <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="7" height="13" rx="1.6"/><rect x="14.5" y="5" width="7" height="13" rx="1.6"/><path d="M10.5 11.5h3M12.3 9.8l1.7 1.7-1.7 1.7"/></svg>

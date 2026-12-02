@@ -30,7 +30,7 @@ function drawList() {
 
 function addApp() {
   const id = 'app' + Math.random().toString(36).slice(2, 7);
-  state.apps.push({ id, name: 'New app', color: '#3C4F92', icon: '', sources: { live: '', preview: '', local: 'http://localhost:5173/' }, watch: '', breakpoints: [600, 900, 1200] });
+  state.apps.push({ id, name: 'New app', color: '#4A4743', icon: '', sources: { live: '', preview: '', local: 'http://localhost:5173/' }, watch: '', breakpoints: [600, 900, 1200] });
   editing = id;
   save();
   drawList();
@@ -105,7 +105,7 @@ function normalize(v) {
   return v;
 }
 
-function toHex(c) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#3C4F92'; }
+function toHex(c) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#4A4743'; }
 
 $('#export-apps').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({ mado: 1, apps: state.apps, sets: state.customSets || [] }, null, 2)], { type: 'application/json' });
