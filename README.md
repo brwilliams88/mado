@@ -1,7 +1,9 @@
+<p align="center"><img src="docs/readme/room.webp" alt="A round window in a dark wall, looking into a lit tatami room where a phone, a tablet and a laptop glow like lamps"></p>
+
 <p align="center"><img src="icons/icon-mac-512.png" width="128" alt="Mado icon: a round window in a dark wall, looking into a lit tatami room, with one upright bar and one crossbar"></p>
 
 <h1 align="center">Mado</h1>
-<p align="center"><b>See your app on every screen at once.</b><br>窓 (mado) means window.</p>
+<p align="center"><b>See your app on every screen at once.</b><br>窓 (mado) means window.<br><a href="https://mado.brwilliams.dev">mado.brwilliams.dev</a></p>
 
 ![Family check: iPhone 17 Pro, iPad mini both ways, iPhone Duo folded and open, and a Mac window, all running Kaimon Multiply](docs/readme/family-check.webp)
 
@@ -16,6 +18,7 @@ Mado is a small tool that lives in the Mac Dock and loads any of my apps inside 
 - **Mac window you can drag.** Resize by the edge or corner and watch the size; a ruler above the window lights up the app's breakpoint band. Presets for MacBook and Studio Display sizes, or "just under each breakpoint."
 - **Safe areas and the Dynamic Island**, drawn over each screen, plus a status bar and home indicator, so you can see what the notch covers.
 - **Real size.** Shows each device at its physical size on your Mac's screen, for checking tap targets.
+- **Your devices, any model.** Settings > Devices keeps the family's owners on the shelf but lets you say which model each one is (iPhone SE to iPhone 18 Pro Max, every current iPad, MacBooks, iMac, Studio Display) or give it any custom size.
 - **Dev server down?** Every screen closes like a shoji and one card says which server isn't answering, with Reload and Switch to Live. Mado keeps checking and opens the window as soon as it's up.
 - **New version shipped?** Mado watches the live app's version file (like `sw.js`) and reloads every screen when it changes.
 - **Pop out** any device into its own browser window at exactly that size, for apps that refuse to load in a frame.

@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.0 · 2026-12-01 · Mado 1.0, at mado.brwilliams.dev
+
+- Mado has its own address now: mado.brwilliams.dev. The old brwilliams88.github.io/mado link forwards there. Since Mado no longer shares an address with your apps, Chrome can't confuse the two, which is what made the Dock app open as StoryTime. Remove the old Mado from the Dock and install it again from the new address.
+- An app inside a screen can no longer steer Mado's own window, even if it tries.
+- Settings has a Devices tab. The shelf keeps its owners (your iPhone, Kai's iPad, Aya's Duo, the Mac), and you can say which model each one is, from iPhone SE to iPhone 18 Pro Max, every current iPad, MacBook Air and Pro, iMac and Studio Display, or give it any custom size. You can also rename owners, switch the textures off, and go back to the family's devices in one click.
+- The shelf just says iPhone and iPad, without a model year.
+- New art made with ChatGPT image generation: real tatami, paper and wood textures (still too faint to notice unless you look), ink drawings on the welcome cards, the server-down card and the empty room, and a room picture for the README and link previews.
+- A new app icon, picked from two rounds of ChatGPT concepts and redrawn as a vector: a round window with a thick wooden rim, looking into a lit tatami room.
+
 ## v0.5.0 · 2026-12-01 · Yoi: the room at evening
 
 - A new look, built from the Yoi design direction. The title bar and the shelf are now a dark wooden frame with a lit hinoki edge, so the stage reads as a window opening onto a dim tatami room. The shelf is docked full width along the bottom, like a sill.
