@@ -78,6 +78,11 @@
   -webkit-font-smoothing: antialiased;
 }
 
+@font-face {
+  font-family: "Shippori Mincho"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url("../fonts/shippori-mincho-600-mado.woff2") format("woff2"); /* Latin plus 窓 and 宵, SIL OFL */
+}
+
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--wood-0); }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -294,12 +299,22 @@ body:not(.show-status) .status { display: none; }
 }
 .dragging .size-badge { opacity: 1; }
 
-.down {
-  position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; gap: 10px; padding: 12%; text-align: center;
-  background: radial-gradient(90% 70% at 50% 40%, #1C2752, #0E1534); color: var(--text-2); font-size: 24px; line-height: 1.45;
+.down { display: none !important; }
+/* Shoji: washi in shadow with a plain lattice. Fades out over 160 ms when the screen has loaded. */
+.shoji { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background-color: var(--ink-1); background-image: var(--fiber, none); transition: opacity 160ms linear; }
+.shoji.on { opacity: 1; transition: none; }
+.shoji svg { display: block; }
+body.shooting .shoji { visibility: hidden; }
+.status-line .closed-chip { color: var(--text-3); }
+/* The one card on the stage when the dev server is down */
+.closed-card {
+  position: fixed; left: 50%; top: calc(var(--bar-h) + (100vh - var(--bar-h) - var(--sill-h)) / 2); translate: -50% -50%; z-index: 18; width: 360px;
+  padding: 20px 22px 18px; border: 1px solid var(--ink-4); border-radius: var(--r-3); background-color: var(--ink-1); background-image: var(--fiber, none);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
 }
-.down strong { color: var(--gold-soft); font-size: 30px; font-weight: 650; }
-.down code { font: 600 .9em ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); background: var(--ink-3); padding: 1px 6px; border-radius: 5px; }
+.closed-card h2 { margin: 0 0 8px; font: 600 20px/26px var(--mincho); color: var(--text); }
+.closed-card p { margin: 0 0 16px; color: var(--text-2); overflow-wrap: anywhere; }
+.closed-card .acts { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* Breakpoint ruler, 20 px above a resizable device */
 .ruler { position: relative; height: 24px; margin-bottom: -4px; }

@@ -42,10 +42,10 @@ const RULER_H = 18;
 const GAP_X = 40, GAP_Y = 44, PAIR_GAP = 24;
 
 const ICONS = {
-  rotate: '<svg viewBox="0 0 20 20"><rect x="4" y="6" width="8" height="11" rx="1.6"/><path d="M12 3a5.5 5.5 0 0 1 5 5M17 8l-1.6-1.2M17 8l1-1.8"/></svg>',
-  pop: '<svg viewBox="0 0 20 20"><rect x="3" y="6" width="11" height="11" rx="2"/><path d="M9 3h8v8M17 3l-6 6"/></svg>',
-  close: '<svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg>',
-  size: '<svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="10" rx="1.5"/><path d="M7 17h6"/></svg>',
+  rotate: '<svg viewBox="0 0 16 16"><rect x="2.75" y="5.75" width="6.5" height="8.5" rx=".75"/><path d="M8.75 2.25a5 5 0 0 1 5 5"/><path d="M11.75 5.25l2 2 2-2"/></svg>',
+  pop: '<svg viewBox="0 0 16 16"><path d="M8.75 2.25h5v5M13.75 2.25l-5 5M11.75 9.25v4.5h-9.5v-9.5h4.5"/></svg>',
+  close: '<svg viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
+  size: '<svg viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="8.5" rx=".75"/><path d="M5.25 13.75h5.5"/></svg>',
 };
 
 state.views.forEach((v) => { v.id ||= uid(); });
@@ -201,7 +201,9 @@ function makeSlot(u, which) {
   slot.issues = [];
   slot.screen.append(slot.iframe, slot.overlay, slot.issuesEl);
   slot.down = h('div', { class: 'down', hidden: true });
-  slot.screen.append(slot.down);
+  // Shoji: the closed state, shown while a screen loads or when its server isn't answering.
+  slot.shoji = h('div', { class: 'shoji', 'aria-hidden': 'true' });
+  slot.screen.append(slot.shoji, slot.down);
   slot.device.append(slot.screen);
   slot.el.append(slot.device, slot.label, slot.badge);
   slot.screen.addEventListener('pointerenter', () => { pointerOnScreen = true; });
@@ -212,6 +214,7 @@ function makeSlot(u, which) {
     setTimeout(() => { if (!pointerOnScreen && document.activeElement === slot.iframe) slot.iframe.blur(); }, 50);
     if (slot.t0) slot.loadMs = Math.round(performance.now() - slot.t0);
     slot.loading = false;
+    paintShoji(slot);
     renderStatus(u);
     sendDevice(slot, u.view);
   });
@@ -225,6 +228,7 @@ function loadSlot(slot, url, u) {
   slot.errors = [];
   slot.bridged = false;
   slot.loading = true;
+  paintShoji(slot);
   slot.loadMs = null;
   slot.t0 = performance.now();
   slot.drift = false;
@@ -309,6 +313,7 @@ function updateUnit(u, url) {
     Object.assign(slot.screen.style, { left: `${g.scrX}px`, top: `${g.scrY}px`, width: `${g.s.w + (g.strip || 0)}px`, height: `${g.s.h}px` });
     slot.iframe.style.width = g.strip ? `${g.s.w}px` : '';
     slot.down.style.width = g.strip ? `${g.s.w}px` : '';
+    drawShoji(slot, g.s);
     slot.screen.style.setProperty('--r', `${g.r}px`);
     drawOverlay(slot, view, g);
     drawFoldShade(slot, view);
@@ -333,7 +338,7 @@ function updateUnit(u, url) {
     u.slots.forEach((sl) => sl.device.querySelectorAll('.grip').forEach((g) => g.remove()));
   }
   renderCaption(u);
-  u.slots.forEach((sl) => { sl.down.hidden = !isDown(); sl.down.innerHTML = isDown() ? downMessage() : ''; });
+  paintClosed();
   renderStatus(u);
 }
 
@@ -711,7 +716,7 @@ function issuesMenu(anchor, list = [...units.values()]) {
       if (v.length > 14) items.push({ label: `${v.length - 14} more on this screen`, run: () => {} });
     }
   }
-  if (!items.length) items.push({ head: 'No layout problems found on these screens' });
+  if (!items.length) items.push({ head: 'No layout problems on any screen.' });
   items.push('-',
     { label: 'Show notes too', desc: 'Small targets, shortened text and other notes', on: state.checkLevel === 'all', run: () => { set({ checkLevel: state.checkLevel === 'all' ? 'warn' : 'all' }); for (const [, u] of units) { u.slots.forEach(drawIssues); renderCaption(u); } renderChecksTool(); } },
     { label: 'Turn checks off', hint: 'C', run: toggleChecks });
@@ -1318,7 +1323,7 @@ function renderShots() {
   requestAnimationFrame(() => slideSegs($('#shots')));
   const latest = shots.batches[0];
   const small = shots.style === 'screen' && latest?.items.some((i) => i.small);
-  $('#shots-hint').textContent = small ? 'Smaller than a real device screenshot. Zoom in (0 for 100%) before shooting for sharper images.' : '';
+  $('#shots-hint').textContent = small ? 'Smaller than a real device screenshot. Zoom in before you shoot for sharper images.' : '';
   $('#shots-save-all').disabled = !latest;
   $('#shots').classList.toggle('tall', shots.batches.some((b) => b.review));
   const bodyEl = $('#shots-body');
@@ -1466,7 +1471,7 @@ function reviewPanel(b) {
       f.detail ? h('p', { class: 'f-detail' }, f.detail) : null))));
   return h('div', { class: 'review review-done' },
     d.summary ? h('p', { class: 'review-summary' }, d.summary) : null,
-    d.findings.length ? list : h('p', { class: 'review-empty' }, 'Nothing to fix on these screens.'),
+    d.findings.length ? list : h('p', { class: 'review-empty' }, 'Nothing to fix. This one looks good on every screen.'),
     d.raw ? h('pre', { class: 'review-raw' }, d.raw) : null,
     h('div', { class: 'review-foot' },
       h('span', { class: 'review-meta' }, reviewMeta(d)),
@@ -1523,6 +1528,7 @@ function renderStatus(u) {
   const loading = sl.some((s) => s.loading);
   const ms = sl.map((s) => s.loadMs).filter((x) => x != null);
   const routed = sl.find((s) => s.bridged && s.url);
+  if (isDown()) { u.status.innerHTML = '<span class="closed-chip">Closed</span>'; return; }
   let text = '';
   if (loading) text = 'Loading';
   else if (routed) text = shortPath(routed.url);
@@ -1730,7 +1736,7 @@ function renderChrome() {
   devs.append(h('button', {
     class: `dev-btn${extra.length && (state.mode === 'many' || soloExtra) ? ' lit' : ''}${soloExtra ? ' showing' : ''}`,
     title: 'More devices', 'aria-haspopup': 'menu', onclick: (e) => moreMenu(e.currentTarget),
-  }, h('span', { class: 'sil', html: '<svg viewBox="0 0 24 34"><circle class="feat" cx="5" cy="24" r="2"/><circle class="feat" cx="12" cy="24" r="2"/><circle class="feat" cx="19" cy="24" r="2"/></svg>' }),
+  }, h('span', { class: 'sil', html: '<svg viewBox="0 0 24 24"><rect class="feat" x="4" y="13" width="2" height="2"/><rect class="feat" x="11" y="13" width="2" height="2"/><rect class="feat" x="18" y="13" width="2" height="2"/></svg>' }),
   h('span', { class: 'lbl' }, soloExtra ? DEVICES[soloD].short : 'More')));
 
   renderChecksTool();
@@ -1786,10 +1792,11 @@ function zoomLabel() {
 
 // Small device drawings for the shelf, in proportion to the real thing.
 function silhouette(dev) {
-  if (dev.kind === 'phone') return `<svg viewBox="0 0 18 34"><rect class="body" x="1" y="1" width="16" height="32" rx="4"/><rect class="glass" x="2.6" y="2.6" width="12.8" height="28.8" rx="2.8"/>${dev.island ? '<rect class="feat" x="6.5" y="4" width="5" height="1.6" rx=".8"/>' : ''}</svg>`;
-  if (dev.kind === 'tablet') return `<svg viewBox="0 0 24 34"><rect class="body" x="1" y="1" width="22" height="32" rx="3"/><rect class="glass" x="2.8" y="2.8" width="18.4" height="28.4" rx="1.6"/><circle class="feat" cx="12" cy="4.4" r=".8"/></svg>`;
-  if (dev.kind === 'fold') return `<svg viewBox="0 0 40 34"><rect class="body" x="1" y="9" width="13" height="24" rx="3"/><rect class="glass" x="2.4" y="10.4" width="10.2" height="21.2" rx="2"/><rect class="feat" x="5.5" y="11.6" width="4" height="1.3" rx=".6"/><rect class="body" x="17" y="12" width="22" height="21" rx="2.4"/><rect class="glass" x="18.4" y="13.4" width="19.2" height="18.2" rx="1.4"/><path class="body" d="M28 13v18" stroke-dasharray="1.6 1.4" stroke-width="1"/></svg>`;
-  return `<svg viewBox="0 0 44 34"><rect class="body" x="5" y="5" width="34" height="23" rx="2"/><rect class="glass" x="6.6" y="6.6" width="30.8" height="19.8" rx="1"/><path class="body" d="M1.5 31.5h41l-2-3.5h-37z" stroke-linejoin="round"/></svg>`;
+  // Outlines on the 24 px grid, one stroke and one corner style, in proportion to the real thing.
+  if (dev.kind === 'phone') return '<svg viewBox="0 0 24 24"><rect class="body" x="7.75" y="2.75" width="8.5" height="18.5" rx="2"/></svg>';
+  if (dev.kind === 'tablet') return '<svg viewBox="0 0 24 24"><rect class="body" x="5.75" y="2.75" width="12.5" height="18.5" rx="1.5"/></svg>';
+  if (dev.kind === 'fold') return '<svg viewBox="0 0 24 24"><rect class="body" x="2.75" y="4.75" width="18.5" height="14.5" rx="2"/><path class="body" d="M12 4.75v14.5"/></svg>';
+  return '<svg viewBox="0 0 24 24"><rect class="body" x="4.25" y="4.75" width="15.5" height="11" rx="1"/><path class="body" d="M1.75 19.25h20.5"/></svg>';
 }
 
 // ---------- Menus ----------
@@ -1880,7 +1887,7 @@ function toggleMirror() {
   if (state.mirror && state.mode === 'one') setMode('many');
   broadcastMirror();
   renderChrome();
-  toast(state.mirror ? (mirrorOn() ? 'Mirror on. Tap any screen to lead.' : 'Mirror on. Add another device to use it.') : 'Mirror off');
+  toast(state.mirror ? (mirrorOn() ? 'Mirror is on. Tap any screen to make it the leader.' : 'Mirror on. Add another device to use it.') : 'Mirror off');
 }
 
 function showExtensionSheet() { $('#ext-dialog').showModal(); }
@@ -2149,10 +2156,51 @@ async function probe(url) {
   if (url !== currentUrl()) return;
   const cameUp = ok && downUrl === url;
   downUrl = ok ? '' : url;
-  for (const [, u] of units) u.slots.forEach((sl) => { sl.down.hidden = !isDown(); sl.down.innerHTML = isDown() ? downMessage() : ''; });
+  for (const [, u] of units) paintClosed();
   if (cameUp) { reloadAll(); toast('It\'s up. Reloaded.'); }
   clearTimeout(retryTimer);
   if (!ok) retryTimer = setTimeout(() => probe(currentUrl()), 3000);
+}
+
+// Plain rectangular lattice over washi in shadow: 3 columns on a portrait screen, 6 on a landscape one, cells
+// taller than wide like a real shoji. Bars stay 2 px at any zoom.
+function drawShoji(slot, s) {
+  const key = `${s.w}x${s.h}`;
+  if (slot.shoji.dataset.key === key) return;
+  slot.shoji.dataset.key = key;
+  const cols = s.w > s.h ? 6 : 3;
+  const cw = s.w / cols, rows = Math.max(2, Math.round(s.h / (cw * 4 / 3))), rh = s.h / rows;
+  const lines = [];
+  for (let i = 1; i < cols; i++) lines.push(`M${(i * cw).toFixed(1)} 0V${s.h}`);
+  for (let j = 1; j < rows; j++) lines.push(`M0 ${(j * rh).toFixed(1)}H${s.w}`);
+  const d = lines.join('');
+  slot.shoji.innerHTML = `<svg viewBox="0 0 ${s.w} ${s.h}" preserveAspectRatio="none" width="100%" height="100%">
+    <path d="${d}" stroke="rgba(0,0,0,.55)" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/>
+    <path d="${d}" stroke="rgba(200,169,126,.16)" stroke-width="1" vector-effect="non-scaling-stroke" fill="none" transform="translate(.5 .5)"/>
+    <rect x="0" y="0" width="${s.w}" height="${s.h}" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="4" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function paintShoji(slot) { slot.shoji.classList.toggle('on', !!slot.loading || isDown()); }
+
+// The window is closed: every screen shows the shoji, captions say Closed, and one card sits on the stage.
+function paintClosed() {
+  const down = isDown();
+  for (const [, u] of units) { u.slots.forEach(paintShoji); renderStatus(u); }
+  let card = $('#closed-card');
+  if (!down) { card?.remove(); return; }
+  if (!card) {
+    card = h('div', { class: 'closed-card', id: 'closed-card', role: 'alert' });
+    $('#stage').append(card);
+  }
+  const app = currentApp();
+  const canLive = !state.adhoc && currentSource() !== 'live' && !!app.sources.live;
+  card.innerHTML = '';
+  card.append(
+    h('h2', {}, 'The window is closed'),
+    h('p', {}, `Your dev server at ${currentUrl()} is not answering. Start it, then reload.`),
+    h('div', { class: 'acts' },
+      ...(canLive ? [h('button', { class: 'btn', onclick: () => chooseSource('live') }, 'Switch to Live')] : []),
+      h('button', { class: 'btn primary', onclick: () => { probe(currentUrl()); reloadAll(); } }, 'Reload')),
+  );
 }
 
 function downMessage() {
@@ -2285,7 +2333,7 @@ $('#reload').addEventListener('click', reloadAll);
 $('#open-tab').addEventListener('click', () => currentUrl() && window.open(currentUrl(), '_blank'));
 $('#copy-link').addEventListener('click', async () => {
   save();
-  try { await navigator.clipboard.writeText(location.href); toast('Link to this view copied'); } catch { toast('Copy failed. The link is in the address bar.', { error: true }); }
+  try { await navigator.clipboard.writeText(location.href); toast('Link copied.'); } catch { toast('Copy failed. The link is in the address bar.', { error: true }); }
 });
 $('#settings').addEventListener('click', () => openAppsEditor(state.appId));
 $('#empty-edit').addEventListener('click', () => openAppsEditor(state.appId, currentSource()));

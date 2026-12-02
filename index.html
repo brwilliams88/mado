@@ -11,8 +11,9 @@
 <meta name="apple-mobile-web-app-title" content="Mado">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.ico" sizes="32x32">
-<link rel="icon" href="icons/mark.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-full-180.png">
+<link rel="preload" href="fonts/shippori-mincho-600-mado.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body data-stage="dusk">
@@ -45,16 +46,16 @@
 
   <div class="tools">
     <button class="icon-btn" id="reload" title="Reload every screen (⌘R)" aria-label="Reload every screen">
-      <svg viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.7h-3.7"/></svg>
+      <svg viewBox="0 0 18 18"><path d="M14.25 9a5.25 5.25 0 1 1-1.54-3.71"/><path d="M14.25 2.25v3.5h-3.5"/></svg>
     </button>
     <button class="icon-btn" id="open-tab" title="Open in a browser tab" aria-label="Open in a browser tab">
-      <svg viewBox="0 0 20 20"><path d="M11 4h5v5M16 4l-7 7M14 12v4H4V6h4"/></svg>
+      <svg viewBox="0 0 18 18"><path d="M10.25 2.75h5v5M15.25 2.75l-6.5 6.5M12.25 10.25v5h-9.5v-9.5h5"/></svg>
     </button>
     <button class="icon-btn" id="copy-link" title="Copy a link to this view" aria-label="Copy a link to this view">
-      <svg viewBox="0 0 20 20"><path d="M8.5 11.5a3 3 0 0 0 4.2 0l3-3a3 3 0 0 0-4.2-4.2l-.9.9M11.5 8.5a3 3 0 0 0-4.2 0l-3 3a3 3 0 0 0 4.2 4.2l.9-.9"/></svg>
+      <svg viewBox="0 0 18 18"><path d="M7.75 10.25a2.75 2.75 0 0 0 3.9 0l2.6-2.6a2.75 2.75 0 0 0-3.9-3.9l-.8.8M10.25 7.75a2.75 2.75 0 0 0-3.9 0l-2.6 2.6a2.75 2.75 0 0 0 3.9 3.9l.8-.8"/></svg>
     </button>
     <button class="icon-btn" id="settings" title="Apps and settings" aria-label="Apps and settings">
-      <svg viewBox="0 0 20 20"><path d="M4 6h8M15 6h1M4 14h1M8 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="6.5" cy="14" r="1.8"/></svg>
+      <svg viewBox="0 0 18 18"><path d="M2.25 5.25h7M13.25 5.25h2.5M2.25 12.75h2M8.25 12.75h7.5"/><rect x="9.25" y="3.25" width="4" height="4"/><rect x="4.25" y="10.75" width="4" height="4"/></svg>
     </button>
   </div>
 </header>
@@ -67,7 +68,7 @@
   <p><b id="update-title">A new Mado is ready</b> <span id="update-what"></span></p>
   <button class="btn" id="update-news" type="button">What's new</button>
   <button class="btn primary" id="update-reload" type="button">Reload</button>
-  <button class="icon-btn" id="update-later" type="button" title="Later" aria-label="Dismiss until the next update"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button class="icon-btn" id="update-later" type="button" title="Later" aria-label="Dismiss until the next update"><svg viewBox="0 0 18 18"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9"/></svg></button>
 </div>
 
 <main class="stage" id="stage" aria-label="Device previews">
@@ -90,31 +91,31 @@
   <i class="kumiko" aria-hidden="true"></i>
   <div class="shelf-tools">
     <button class="tool mirror-tool" id="mirror" aria-pressed="false" title="Mirror my taps across screens (T)">
-      <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="7" height="13" rx="1.6"/><rect x="14.5" y="5" width="7" height="13" rx="1.6"/><path d="M10.5 11.5h3M12.3 9.8l1.7 1.7-1.7 1.7"/></svg>
+      <svg viewBox="0 0 24 24"><rect x="2.75" y="5.75" width="8.5" height="12.5" rx="1"/><rect x="12.75" y="5.75" width="8.5" height="12.5" rx="1"/><circle class="fill" cx="7" cy="12" r="1.5"/></svg>
       <span>Mirror</span>
     </button>
     <button class="tool checks-tool" id="checks" title="Layout checks (C)">
-      <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><rect x="8" y="7" width="8" height="5" rx="1" stroke-dasharray="2 1.6"/><path d="M8 15.5h5"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M3.75 3.75h4.5v12h12v4.5H3.75z"/><path d="M6 8h2.25M6 12h2.25M14 18v-2.25"/></svg>
       <span>Checks</span><i class="badge" hidden></i>
     </button>
     <button class="tool" id="shoot" title="Screenshot every screen (P)">
-      <svg viewBox="0 0 24 24"><path d="M3.5 8.5a2 2 0 0 1 2-2h2.2l1.5-2h5.6l1.5 2h2.2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.8" r="3.6"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M2.75 6.75h4l1.5-2h7.5l1.5 2h4v12.5H2.75z"/><circle cx="12" cy="12.75" r="3.75"/></svg>
       <span>Shoot</span>
     </button>
     <button class="tool" id="rotate" title="Rotate (R)" aria-label="Rotate">
-      <svg viewBox="0 0 24 24"><rect x="4" y="7" width="10" height="14" rx="2"/><path d="M14 3.5a7 7 0 0 1 6.5 6.5M20.5 10l-2-1.6M20.5 10l1.2-2.2"/></svg>
+      <svg viewBox="0 0 24 24"><rect x="3.75" y="8.75" width="9.5" height="12.5" rx="1"/><path d="M13.25 4.25a7 7 0 0 1 7 7"/><path d="M17.75 8.75l2.5 2.5 2.5-2.5"/></svg>
       <span>Rotate</span>
     </button>
     <button class="tool" id="zoom" aria-haspopup="menu" title="Zoom">
-      <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M3.75 8.25v-4.5h4.5M15.75 3.75h4.5v4.5M20.25 15.75v4.5h-4.5M8.25 20.25h-4.5v-4.5"/></svg>
       <span id="zoom-label">Fit</span>
     </button>
     <button class="tool" id="sets" aria-haspopup="menu" title="Device sets">
-      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="6" height="12" rx="1.5"/><rect x="11" y="4" width="10" height="13" rx="1.5"/><path d="M3 20h18"/></svg>
+      <svg viewBox="0 0 24 24"><rect x="2.75" y="9.25" width="12" height="12" rx="1"/><path d="M5.75 9.25v-3h12v12h-3"/><path d="M8.75 6.25v-3.5h12.5v12.5h-3.5"/></svg>
       <span>Sets</span>
     </button>
     <button class="tool" id="view-opts" aria-haspopup="menu" title="What to draw on the screens">
-      <svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="3"/><rect x="9.5" y="4.8" width="5" height="1.6" rx=".8" class="fill"/><path d="M6 8h12M6 17.5h12" stroke-dasharray="1.5 1.5"/></svg>
+      <svg viewBox="0 0 24 24"><rect x="6.75" y="2.75" width="10.5" height="18.5" rx="2"/><path d="M6.75 7.25h10.5M6.75 16.75h10.5" stroke-dasharray="1.5 1.5"/><rect class="fill" x="10" y="4.25" width="4" height="1.25"/></svg>
       <span>Show</span>
     </button>
   </div>
@@ -131,7 +132,7 @@
     <p class="shots-hint" id="shots-hint"></p>
     <button class="btn" id="shots-save-all">Save all</button>
     <button class="icon-btn" id="shots-close" title="Close (Esc)" aria-label="Close screenshots">
-      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      <svg viewBox="0 0 18 18"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9"/></svg>
     </button>
   </header>
   <div class="shots-body" id="shots-body"></div>
