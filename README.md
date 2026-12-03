@@ -19,6 +19,7 @@ Mado is a small tool that lives in the Mac Dock and loads any of my apps inside 
 - **Safe areas and the Dynamic Island**, drawn over each screen, plus a status bar and home indicator, so you can see what the notch covers.
 - **Real size.** Shows each device at its physical size on your Mac's screen, for checking tap targets.
 - **Apps behind a sign-in.** Give an app a Google account in Settings (say your work account) and Mado opens it as that account. If a screen lands on a sign-in page (Google, Okta and the like), one card offers a small Chrome window to sign in once, then every screen reloads signed in.
+- **Work apps stay private.** Mark an app "Work app, keep private" and its screenshots never leave your computer: Review with Claude is off for them.
 - **Your devices, any model.** Settings > Devices keeps the family's owners on the shelf but lets you say which model each one is (iPhone SE to iPhone 18 Pro Max, every current iPad, MacBooks, iMac, Studio Display) or give it any custom size.
 - **Dev server down?** Every screen closes like a shoji and one card says which server isn't answering, with Reload and Switch to Live. Mado keeps checking and opens the window as soon as it's up.
 - **New version shipped?** Mado watches the live app's version file (like `sw.js`) and reloads every screen when it changes.

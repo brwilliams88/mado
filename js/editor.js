@@ -141,6 +141,8 @@ function drawForm(focusSource) {
     </div>
     <label class="field"><span>Google account</span><input type="email" id="f-account" value="${esc(a.account || '')}" placeholder="Only for apps that need a Google sign-in, like name@aurora.tech" spellcheck="false">
       <small>Mado opens this app as that account, and asks you to sign in once if Chrome isn't signed in to it.</small></label>
+    <label class="check private-check"><input type="checkbox" id="f-private"${a.private ? ' checked' : ''}> Work app, keep private
+      <small>Screenshots of this app stay on this computer: Review with Claude is turned off for them.</small></label>
     <label class="field"><span>Note</span><textarea id="f-note" placeholder="Anything to remember about loading this app">${esc(a.note || '')}</textarea></label>
     <div class="edit-foot">
       <button type="button" class="btn danger" id="f-delete" ${state.apps.length < 2 ? 'disabled' : ''}>Remove ${esc(a.name)}</button>
@@ -156,6 +158,7 @@ function drawForm(focusSource) {
   bind('#f-watch', (t) => { a.watch = t.value.trim(); });
   bind('#f-note', (t) => { a.note = t.value; });
   bind('#f-account', (t) => { a.account = t.value.trim(); });
+  box.querySelector('#f-private').addEventListener('change', (e) => { a.private = e.target.checked; save(); changed(); });
   box.querySelector('#f-delete').addEventListener('click', () => {
     if (!confirm(`Remove ${a.name} from Mado?`)) return;
     state.apps = state.apps.filter((x) => x !== a);

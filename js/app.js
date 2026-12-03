@@ -9,7 +9,7 @@ import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathF
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '1.1.1';
+export const VERSION = '1.2.0';
 const EXT_WANT = '0.4.0';   // the extension version this Mado expects
 
 // The Mado extension announces itself before this module runs. Without it Mado is a viewer;
@@ -1290,7 +1290,8 @@ async function shoot() {
   for (const it of items) for (const k of ['screen', 'frame']) it[k] = await asShot(it[k]);
   set_.canvas = await asShot(set_.canvas);
   const missed = list.length - rects.length;
-  shots.batches.unshift({ id: uid(), at, app: app.name, url: currentUrl(), source: currentSource(), items, set: set_, missed, note: '', review: null });
+  // A work app marked private keeps its screenshots on this computer: no review, whatever happens to the app later.
+  shots.batches.unshift({ id: uid(), at, app: app.name, url: currentUrl(), source: currentSource(), items, set: set_, missed, note: '', review: null, private: !state.adhoc && !!app.private });
   for (const b of shots.batches.splice(MAX_BATCHES)) releaseBatch(b);
 
   for (const r of rects) shutter(r.device);
@@ -1349,7 +1350,10 @@ function renderShots() {
     });
     const time = b.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const busy = b.review?.state === 'busy';
-    const head = h('div', { class: 'batch-head' },
+    const head = b.private ? h('div', { class: 'batch-head' },
+      h('p', { class: 'shot-when' }, [b.app, SOURCE_LABELS[b.source]].filter(Boolean).join(' ') + `, ${time}`),
+      h('p', { class: 'private-note' }, h('span', { class: 'lock', 'aria-hidden': 'true' }), 'Work app, kept private. These screenshots stay on this computer, so Review with Claude is off.'))
+    : h('div', { class: 'batch-head' },
       h('p', { class: 'shot-when' }, [b.app, SOURCE_LABELS[b.source]].filter(Boolean).join(' ') + `, ${time}`),
       h('input', { class: 'review-note', type: 'text', value: b.note || '', placeholder: 'Anything for Claude to focus on? (optional)', 'aria-label': 'What Claude should focus on', disabled: busy, oninput: (e) => { b.note = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') reviewBatch(b); e.stopPropagation(); } }),
       h('button', { class: 'btn primary review-btn', disabled: busy, onclick: () => reviewBatch(b), title: `Claude reviews ${b.items.length > 1 ? `these ${b.items.length} screens` : 'this screen'} and marks what to fix` },
@@ -1387,7 +1391,7 @@ async function jpegBase64(blob) {
 }
 
 async function reviewBatch(b) {
-  if (b.review?.state === 'busy') return;
+  if (b.review?.state === 'busy' || b.private) return; // private work apps never leave this computer
   if (!EXT || EXT < REVIEW_EXT) {
     b.review = { state: 'error', kind: 'ext', text: EXT ? `Reviews need Mado extension ${REVIEW_EXT}. You have ${EXT}.` : 'Reviews need the Mado extension.' };
     renderShots();

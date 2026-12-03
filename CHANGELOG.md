@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.0 · 2026-12-02 · Work apps stay private
+
+- New switch in Settings > Apps: "Work app, keep private". Screenshots of an app marked this way stay on this computer. Review with Claude is turned off for them, and the tray says so next to each batch.
+- The switch is remembered for each batch you take, so turning it off later doesn't open up old screenshots.
+
 ## v1.1.1 · 2026-12-02 · Clearer help for Google apps
 
 - When a Google page (like an Apps Script web app) can't load because this Chrome profile doesn't have the Mado extension, Mado now shows a card that stays put. It explains why the screen says "refused to connect", with Install the extension and Open in a window. Before, it was a note that faded away.
