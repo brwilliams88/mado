@@ -94,7 +94,24 @@ export function currentUrl() {
   const base = app.sources[currentSource()];
   if (!base) return '';
   const p = state.path[app.id] || '';
-  return joinUrl(base, p);
+  return withAccount(joinUrl(base, p), app.account);
+}
+
+// Google keeps every signed-in account in one Chrome profile and picks the first one unless told otherwise.
+// An app's Google account (Settings > Apps) tells it which: Apps Script web apps get the Workspace domain
+// form (/a/macros/aurora.tech/s/...), and other Google pages get authuser=<email>.
+export const GOOGLE_HOST = /(^|\.)(google\.com|googleusercontent\.com)$/i;
+export function withAccount(url, email) {
+  if (!url || !email || !email.includes('@')) return url;
+  let u;
+  try { u = new URL(url); } catch { return url; }
+  if (!GOOGLE_HOST.test(u.hostname)) return url;
+  const domain = email.split('@')[1].toLowerCase();
+  if (u.hostname === 'script.google.com' && domain !== 'gmail.com') {
+    u.pathname = u.pathname.replace(/^\/macros\/s\//, `/a/macros/${domain}/s/`).replace(/^\/a\/macros\/[^/]+\/s\//, `/a/macros/${domain}/s/`);
+  }
+  if (!u.searchParams.has('authuser')) u.searchParams.set('authuser', email);
+  return u.href;
 }
 
 export function joinUrl(base, p) {

@@ -139,6 +139,8 @@ function drawForm(focusSource) {
       <label class="field"><span>Version file to watch</span><input type="text" id="f-watch" value="${esc(a.watch)}" placeholder="sw.js or version.json">
         <small>When it changes on Live, every screen reloads.</small></label>
     </div>
+    <label class="field"><span>Google account</span><input type="email" id="f-account" value="${esc(a.account || '')}" placeholder="Only for apps that need a Google sign-in, like name@aurora.tech" spellcheck="false">
+      <small>Mado opens this app as that account, and asks you to sign in once if Chrome isn't signed in to it.</small></label>
     <label class="field"><span>Note</span><textarea id="f-note" placeholder="Anything to remember about loading this app">${esc(a.note || '')}</textarea></label>
     <div class="edit-foot">
       <button type="button" class="btn danger" id="f-delete" ${state.apps.length < 2 ? 'disabled' : ''}>Remove ${esc(a.name)}</button>
@@ -153,6 +155,7 @@ function drawForm(focusSource) {
   bind('#f-bps', (t) => { a.breakpoints = t.value.split(/[^\d]+/).map(Number).filter((n) => n > 0); });
   bind('#f-watch', (t) => { a.watch = t.value.trim(); });
   bind('#f-note', (t) => { a.note = t.value; });
+  bind('#f-account', (t) => { a.account = t.value.trim(); });
   box.querySelector('#f-delete').addEventListener('click', () => {
     if (!confirm(`Remove ${a.name} from Mado?`)) return;
     state.apps = state.apps.filter((x) => x !== a);

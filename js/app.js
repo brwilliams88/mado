@@ -5,11 +5,11 @@
 // device does. In Many mode every view keeps its own frame.
 
 import { DEVICES, SHELF, MORE, SETS, screensOf, screenOf, ptPerInch, foldState, HINGE_CLOSED , frameOf, applyDevicePrefs } from './devices.js';
-import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathFrom, DISPLAYS, resetAll } from './state.js';
+import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathFrom, DISPLAYS, resetAll, withAccount, GOOGLE_HOST } from './state.js';
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 const EXT_WANT = '0.4.0';   // the extension version this Mado expects
 
 // The Mado extension announces itself before this module runs. Without it Mado is a viewer;
@@ -231,6 +231,7 @@ function loadSlot(slot, url, u) {
   slot.bridged = false;
   slot.loading = true;
   paintShoji(slot);
+  if (slot.signin) { slot.signin = false; queueMicrotask(paintSignIn); }
   slot.loadMs = null;
   slot.t0 = performance.now();
   slot.drift = false;
@@ -1671,7 +1672,8 @@ function switchApp(id) {
   save();
   render();
   const app = currentApp();
-  showNote(app.note && (currentSource() === 'live' || !app.sources.live) ? app.note : '');
+  showNote(googleNeedsExtension() ? 'Google pages only load inside Mado with the Mado extension. Install it in this Chrome profile from Show > Install the Mado extension.'
+    : app.note && (currentSource() === 'live' || !app.sources.live) ? app.note : '');
 }
 
 function chooseSource(k) {
@@ -2062,6 +2064,7 @@ window.addEventListener('message', (e) => {
   const { u, s } = hit;
   switch (d.type) {
     case 'ready':
+      noteSignIn(s, d.url);
       s.bridged = true;
       post(s, { type: 'mirror', on: mirrorOn() });
       post(s, { type: 'checks', on: checksOn() });
@@ -2077,6 +2080,7 @@ window.addEventListener('message', (e) => {
       s.url = d.url;
       s.title = d.title || s.title;
       renderStatus(u);
+      if (noteSignIn(s, d.url)) break; // never send the other screens to a sign-in page
       if ((state.follow || mirrorOn()) && d.url && d.url !== syncUrl && (!mirrorOn() || s === leader)) {
         syncUrl = d.url;
         // In Mirror the followers get there through the same taps; without it, send them.
@@ -2252,6 +2256,68 @@ export function toast(msg, { error = false } = {}) {
 }
 
 let noteTimer;
+// ---------- Apps that need a sign-in ----------
+// Google (and most sign-in pages) won't let you sign in inside a frame. When a screen lands on one, Mado shows
+// one card: sign in once in a small Chrome window, and every screen reloads signed in. The account is saved
+// with the app, so next time Mado opens it as that account straight away.
+// Google's own sign-in, and the company sign-in pages Google hands off to (Aurora uses Okta).
+const SIGNIN_HOST = /(^accounts\.google\.com$|^accounts\.youtube\.com$|^login\.microsoftonline\.com$|^appleid\.apple\.com$|(^|\.)okta\.com$|(^|\.)onelogin\.com$|(^|\.)auth0\.com$)/i;
+let signinTries = 0;
+function noteSignIn(slot, url) {
+  let host = '';
+  try { host = new URL(url).hostname; } catch { /* no url */ }
+  const was = !!slot.signin;
+  slot.signin = SIGNIN_HOST.test(host);
+  if (slot.signin !== was) paintSignIn();
+  return slot.signin;
+}
+function paintSignIn() {
+  const need = allSlots().some(({ s }) => s.signin);
+  let card = $('#signin-card');
+  if (!need) { card?.remove(); signinTries = 0; return; }
+  if (isDown()) return;
+  if (!card) { card = h('div', { class: 'closed-card signin-card', id: 'signin-card', role: 'alert' }); $('#stage').append(card); }
+  const app = currentApp();
+  const acct = state.adhoc ? '' : (app.account || '');
+  card.innerHTML = '';
+  const field = h('input', { type: 'email', placeholder: 'name@aurora.tech', value: acct, 'aria-label': 'Google account for this app', spellcheck: 'false' });
+  const go = () => {
+    const email = field.value.trim();
+    if (!state.adhoc && email && email !== app.account) { app.account = email; save(); }
+    signIn();
+  };
+  field.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); });
+  card.append(
+    h('h2', {}, signinTries ? 'Still signed out in here' : 'Sign in to see this app'),
+    h('p', {}, signinTries
+      ? 'You signed in, but the screens still can\u2019t see it. Chrome is probably blocking sign-ins inside frames: open chrome://settings/cookies, add mado.brwilliams.dev under \u201cAllowed to use third-party cookies\u201d, then reload.'
+      : `${state.adhoc ? 'This page' : app.name} needs you signed in, and sign-in pages don\u2019t work inside a frame. Mado opens a small Chrome window for it. Sign in there, close it, and every screen reloads.`),
+    h('label', { class: 'field' }, h('span', {}, 'Account'), field),
+    h('div', { class: 'acts' },
+      h('button', { class: 'btn', onclick: () => { for (const { s } of allSlots()) s.signin = false; paintSignIn(); reloadAll(); } }, 'Reload'),
+      h('button', { class: 'btn primary', onclick: go }, 'Sign in')),
+  );
+}
+function signIn() {
+  const url = currentUrl();
+  const w = window.open(url, 'mado-signin', 'popup,width=520,height=720');
+  if (!w) { toast('Chrome blocked the sign-in window. Allow pop-ups for Mado, then try again.', { error: true }); return; }
+  const t = setInterval(() => {
+    if (!w.closed) return;
+    clearInterval(t);
+    signinTries++;
+    for (const { s } of allSlots()) s.signin = false;
+    $('#signin-card')?.remove();
+    for (const { s } of allSlots()) s.src = currentUrl();
+    reloadAll();
+  }, 500);
+}
+
+// Google's pages refuse to load in a frame unless the Mado extension lets them.
+function googleNeedsExtension() {
+  try { return !EXT && GOOGLE_HOST.test(new URL(currentUrl()).hostname); } catch { return false; }
+}
+
 function showNote(text) {
   const n = $('#note');
   n.textContent = text;

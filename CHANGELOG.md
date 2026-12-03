@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0 · 2026-12-02 · Apps behind a sign-in
+
+- Each app can have a Google account (Settings > Apps > Google account). Mado then opens it as that account, even when your Chrome profile is signed in to several. Apps Script web apps get your company's address form (script.google.com/a/macros/aurora.tech/...), which goes straight to Aurora's sign-in. Other Google pages get the account added to the address.
+- When a screen lands on a sign-in page (Google, Okta, Microsoft, Apple and similar), Mado shows one card. It opens a small Chrome window so you can sign in, then reloads every screen once you close it. The account you type there is saved with the app for next time.
+- If a Google page won't load because the Mado extension isn't installed in this Chrome profile, Mado now tells you so instead of showing "refused to connect."
+- Mado no longer sends the other screens to a sign-in page when one screen gets there.
+
 ## v1.0.0 · 2026-12-01 · Mado 1.0, at mado.brwilliams.dev
 
 - Mado has its own address now: mado.brwilliams.dev. The old brwilliams88.github.io/mado link forwards there. Since Mado no longer shares an address with your apps, Chrome can't confuse the two, which is what made the Dock app open as StoryTime. Remove the old Mado from the Dock and install it again from the new address.
