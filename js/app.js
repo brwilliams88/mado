@@ -9,7 +9,7 @@ import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathF
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.1.1';
 const EXT_WANT = '0.4.0';   // the extension version this Mado expects
 
 // The Mado extension announces itself before this module runs. Without it Mado is a viewer;
@@ -1672,8 +1672,8 @@ function switchApp(id) {
   save();
   render();
   const app = currentApp();
-  showNote(googleNeedsExtension() ? 'Google pages only load inside Mado with the Mado extension. Install it in this Chrome profile from Show > Install the Mado extension.'
-    : app.note && (currentSource() === 'live' || !app.sources.live) ? app.note : '');
+  paintNeedsExtension();
+  showNote(googleNeedsExtension() ? '' : app.note && (currentSource() === 'live' || !app.sources.live) ? app.note : '');
 }
 
 function chooseSource(k) {
@@ -1755,6 +1755,7 @@ function renderChrome() {
   document.body.dataset.stage = state.stage;
   renderReadout();
   slideSegs();
+  paintNeedsExtension();
 }
 
 // Grooves: one panel slides along the track to the chosen segment.
@@ -2313,9 +2314,23 @@ function signIn() {
   }, 500);
 }
 
-// Google's pages refuse to load in a frame unless the Mado extension lets them.
+// Google's pages refuse to load in a frame unless the Mado extension lets them ("refused to connect").
+// Without it, one card says so and offers the app in its own window instead.
 function googleNeedsExtension() {
   try { return !EXT && GOOGLE_HOST.test(new URL(currentUrl()).hostname); } catch { return false; }
+}
+function paintNeedsExtension() {
+  let card = $('#ext-card');
+  if (!googleNeedsExtension()) { card?.remove(); return; }
+  if (!card) { card = h('div', { class: 'closed-card signin-card', id: 'ext-card', role: 'alert' }); $('#stage').append(card); }
+  card.innerHTML = '';
+  card.append(
+    h('h2', {}, 'Google won\u2019t open in a frame'),
+    h('p', {}, 'Google pages say \u201crefused to connect\u201d inside Mado unless the Mado extension is installed in this Chrome profile. Each profile needs its own copy, so a work profile needs it too.'),
+    h('div', { class: 'acts' },
+      h('button', { class: 'btn', onclick: () => window.open(currentUrl(), 'mado-signin', 'popup,width=520,height=820') }, 'Open in a window'),
+      h('button', { class: 'btn primary', onclick: showExtensionSheet }, 'Install the extension')),
+  );
 }
 
 function showNote(text) {

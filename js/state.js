@@ -108,7 +108,8 @@ export function withAccount(url, email) {
   if (!GOOGLE_HOST.test(u.hostname)) return url;
   const domain = email.split('@')[1].toLowerCase();
   if (u.hostname === 'script.google.com' && domain !== 'gmail.com') {
-    u.pathname = u.pathname.replace(/^\/macros\/s\//, `/a/macros/${domain}/s/`).replace(/^\/a\/macros\/[^/]+\/s\//, `/a/macros/${domain}/s/`);
+    // Google accepts three spellings: /macros/s/, /a/macros/<domain>/s/ and the older /a/<domain>/macros/s/.
+    u.pathname = u.pathname.replace(/^\/(?:a\/[^/]+\/)?macros\/s\//, `/a/macros/${domain}/s/`).replace(/^\/a\/macros\/[^/]+\/s\//, `/a/macros/${domain}/s/`);
   }
   if (!u.searchParams.has('authuser')) u.searchParams.set('authuser', email);
   return u.href;

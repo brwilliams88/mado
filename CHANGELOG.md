@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.1 · 2026-12-02 · Clearer help for Google apps
+
+- When a Google page (like an Apps Script web app) can't load because this Chrome profile doesn't have the Mado extension, Mado now shows a card that stays put. It explains why the screen says "refused to connect", with Install the extension and Open in a window. Before, it was a note that faded away.
+- Google account links now handle the older Apps Script form (script.google.com/a/aurora.tech/macros/s/...) as well.
+
 ## v1.1.0 · 2026-12-02 · Apps behind a sign-in
 
 - Each app can have a Google account (Settings > Apps > Google account). Mado then opens it as that account, even when your Chrome profile is signed in to several. Apps Script web apps get your company's address form (script.google.com/a/macros/aurora.tech/...), which goes straight to Aurora's sign-in. Other Google pages get the account added to the address.
