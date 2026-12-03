@@ -324,7 +324,9 @@ body.shooting .shoji { visibility: hidden; }
   box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
 }
 .closed-card .ink { margin: 0 auto 14px; opacity: .75; }
-.closed-card h2 { margin: 0 0 8px; font: 600 20px/26px var(--mincho); color: var(--text); }
+.closed-card .card-close { position: absolute; top: 10px; right: 10px; }
+.closed-card .card-close:hover { background: var(--ink-3); }
+.closed-card h2 { margin: 0 0 8px; padding-right: 28px; font: 600 20px/26px var(--mincho); color: var(--text); }
 .closed-card p { margin: 0 0 16px; color: var(--text-2); overflow-wrap: anywhere; }
 .closed-card .acts { display: flex; justify-content: flex-end; gap: 8px; }
 .signin-card .field { margin: 0 0 16px; display: grid; gap: 6px; }
@@ -570,6 +572,8 @@ body.shooting .shoji { visibility: hidden; }
 .dev-room { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 6px; }
 .check { display: flex; align-items: center; gap: 8px; color: var(--text); }
 .check input { accent-color: var(--gold); width: 16px; height: 16px; }
+.icon-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -4px 0 4px; }
+.icon-row .icon-preview { width: 40px; height: 40px; border-radius: 10px; font-size: 16px; color: #fff; }
 .private-check { flex-wrap: wrap; row-gap: 2px; padding: 2px 0 4px; }
 .private-check small { flex-basis: 100%; padding-left: 24px; color: var(--text-3); font: 500 11px/14px var(--sans); }
 .private-note { margin: 0; flex: 1; display: flex; align-items: center; gap: 8px; color: var(--text-2); font: 500 12px/16px var(--sans); }

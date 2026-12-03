@@ -9,8 +9,8 @@ import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathF
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '1.2.0';
-const EXT_WANT = '0.4.0';   // the extension version this Mado expects
+export const VERSION = '1.3.0';
+const EXT_WANT = '0.5.0';   // the extension version this Mado expects
 
 // The Mado extension announces itself before this module runs. Without it Mado is a viewer;
 // with it, every screen gets Mado's agent (Mirror, errors, phone identity) without the apps changing.
@@ -1691,6 +1691,19 @@ function chooseSource(k) {
 
 // ---------- Chrome: title bar, shelf, readout ----------
 
+// The app's own icon, reported by the extension from the page. An app with no icon of its own gets it
+// automatically; Settings can use it any time ("Use the app's icon").
+const seenIcons = (window.__madoSeenIcons = {});
+function takeIcon(url) {
+  if (!url || state.adhoc) return;
+  const app = currentApp();
+  let host = '';
+  try { host = new URL(url).hostname; } catch { return; }
+  if (/accounts\.google\.com|okta\.com|gstatic\.com\/images\/branding/.test(host + url)) return; // a sign-in page's logo
+  seenIcons[app.id] = url;
+  if (!app.icon) { app.icon = url; save(); renderChrome(); window.dispatchEvent(new Event('mado:icon')); }
+}
+
 function appIcon(app, size = 22) {
   const el = h('span', { class: 'app-icon', style: `width:${size}px;height:${size}px;background:${app.color || '#334'}` });
   if (app.icon) el.append(h('img', { src: app.icon, alt: '' }));
@@ -2068,8 +2081,12 @@ window.addEventListener('message', (e) => {
   if (!hit) return;
   const { u, s } = hit;
   switch (d.type) {
+    case 'icon':
+      takeIcon(d.icon);
+      break;
     case 'ready':
       noteSignIn(s, d.url);
+      if (d.icon) takeIcon(d.icon);
       s.bridged = true;
       post(s, { type: 'mirror', on: mirrorOn() });
       post(s, { type: 'checks', on: checksOn() });
@@ -2293,6 +2310,7 @@ function paintSignIn() {
   };
   field.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); });
   card.append(
+    h('button', { class: 'card-close icon-btn', 'aria-label': 'Close', title: 'Close', onclick: () => card.remove(), html: '<svg viewBox="0 0 18 18"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9"/></svg>' }),
     h('h2', {}, signinTries ? 'Still signed out in here' : 'Sign in to see this app'),
     h('p', {}, signinTries
       ? 'You signed in, but the screens still can\u2019t see it. Chrome is probably blocking sign-ins inside frames: open chrome://settings/cookies, add mado.brwilliams.dev under \u201cAllowed to use third-party cookies\u201d, then reload.'
@@ -2323,17 +2341,23 @@ function signIn() {
 function googleNeedsExtension() {
   try { return !EXT && GOOGLE_HOST.test(new URL(currentUrl()).hostname); } catch { return false; }
 }
+// Dismissed for an app, the card stays away until Mado is reloaded (a reload is also when a newly installed
+// extension shows up, and then the card isn't needed at all).
+const extCardDismissed = new Set();
 function paintNeedsExtension() {
   let card = $('#ext-card');
-  if (!googleNeedsExtension()) { card?.remove(); return; }
+  const key = state.adhoc || currentApp().id;
+  if (!googleNeedsExtension() || extCardDismissed.has(key)) { card?.remove(); return; }
   if (!card) { card = h('div', { class: 'closed-card signin-card', id: 'ext-card', role: 'alert' }); $('#stage').append(card); }
+  const dismiss = () => { extCardDismissed.add(key); card.remove(); };
   card.innerHTML = '';
   card.append(
+    h('button', { class: 'card-close icon-btn', 'aria-label': 'Close', title: 'Close', onclick: dismiss, html: '<svg viewBox="0 0 18 18"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9"/></svg>' }),
     h('h2', {}, 'Google won\u2019t open in a frame'),
-    h('p', {}, 'Google pages say \u201crefused to connect\u201d inside Mado unless the Mado extension is installed in this Chrome profile. Each profile needs its own copy, so a work profile needs it too.'),
+    h('p', {}, 'Google pages say \u201crefused to connect\u201d inside Mado unless the Mado extension is installed in this Chrome profile. Each profile needs its own copy, so a work profile needs it too. Already installed it? Reload Mado (\u2318R) and this card goes away.'),
     h('div', { class: 'acts' },
-      h('button', { class: 'btn', onclick: () => window.open(currentUrl(), 'mado-signin', 'popup,width=520,height=820') }, 'Open in a window'),
-      h('button', { class: 'btn primary', onclick: showExtensionSheet }, 'Install the extension')),
+      h('button', { class: 'btn', onclick: () => { window.open(currentUrl(), 'mado-signin', 'popup,width=520,height=820'); dismiss(); } }, 'Open in a window'),
+      h('button', { class: 'btn primary', onclick: () => { dismiss(); showExtensionSheet(); } }, 'Install the extension')),
   );
 }
 

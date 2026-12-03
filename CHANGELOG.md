@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.3.0 · 2026-12-02 · App icons and closable cards
+
+- Mado picks up each app's own icon. With the extension (version 0.5.0), it reads the icon the app declares and uses it for any app that doesn't have one yet. That covers Apps Script apps like Mia, as long as the script sets a favicon.
+- Settings > Apps has Upload an icon, so any image works: it's cropped to a square and kept in this browser. It also has Use the app's own icon and Remove.
+- The "Google won't open in a frame" and sign-in cards now have a close button. Choosing Open in a window or Install the extension also puts the card away. If you've just installed the extension, the card tells you to reload Mado (⌘R).
+- Mado extension 0.5.0: reports the app's icon, and links to mado.brwilliams.dev. To update, replace the extension's files and choose Show > Reload the Mado extension.
+
 ## v1.2.0 · 2026-12-02 · Work apps stay private
 
 - New switch in Settings > Apps: "Work app, keep private". Screenshots of an app marked this way stay on this computer. Review with Claude is turned off for them, and the tray says so next to each batch.

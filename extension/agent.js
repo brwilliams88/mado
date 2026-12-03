@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = '0.4.0';
+  var VERSION = '0.5.0';
   var MADO_ORIGINS = ['https://brwilliams88.github.io', 'https://mado.brwilliams.dev'];
   function madoOrigin(o) { return MADO_ORIGINS.indexOf(o) >= 0 || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o); }
 
@@ -770,9 +770,25 @@
     return origError.apply(console, arguments);
   };
 
+  // The app's own icon, so Mado can show it without anyone typing a URL: the biggest apple-touch-icon or icon
+  // the page declares (Apps Script's setFaviconUrl lands here too).
+  function bestIcon() {
+    var best = null, bestSize = -1;
+    var links = document.querySelectorAll('link[rel~="icon"], link[rel~="apple-touch-icon"], link[rel="shortcut icon"]');
+    for (var i = 0; i < links.length; i++) {
+      var l = links[i];
+      if (!l.href || /^data:image\/x-icon/.test(l.href)) continue;
+      var m = /(\d+)x\d+/.exec(l.getAttribute('sizes') || '');
+      var size = m ? +m[1] : (/apple-touch-icon/.test(l.rel) ? 180 : 32);
+      if (/\.svg(\?|$)/i.test(l.href)) size = Math.max(size, 512);
+      if (size > bestSize) { best = l.href; bestSize = size; }
+    }
+    return best;
+  }
+  window.addEventListener('load', function () { var ic = bestIcon(); if (ic) send('icon', { icon: ic }); });
   function ready() {
     lastUrl = location.href;
-    send('ready', { url: location.href, title: document.title, agent: VERSION, seed: seed });
+    send('ready', { url: location.href, title: document.title, agent: VERSION, seed: seed, icon: bestIcon() });
     var t = document.querySelector('title');
     if (t) new MutationObserver(function () { send('title', { title: document.title }); }).observe(t, { childList: true, characterData: true, subtree: true });
   }

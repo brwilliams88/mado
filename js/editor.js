@@ -126,8 +126,14 @@ function drawForm(focusSource) {
     <div class="row">
       <label class="field"><span>Name</span><input type="text" id="f-name" value="${esc(a.name)}"></label>
       <label class="field"><span>Color and icon</span>
-        <span class="color-pair"><input type="color" id="f-color" value="${esc(toHex(a.color))}"><input type="text" id="f-icon" value="${esc(a.icon)}" placeholder="Icon URL (optional)" style="flex:1"></span>
+        <span class="color-pair"><input type="color" id="f-color" value="${esc(toHex(a.color))}"><input type="text" id="f-icon" value="${esc(a.icon && a.icon.startsWith('data:') ? '' : a.icon)}" placeholder="${a.icon && a.icon.startsWith('data:') ? 'Uploaded image' : 'Icon URL (optional)'}" style="flex:1"></span>
       </label>
+    </div>
+    <div class="icon-row">
+      <span class="app-icon icon-preview" style="background:${esc(a.color || '#334')}">${a.icon ? `<img src="${esc(a.icon)}" alt="">` : esc(a.name.slice(0, 1))}</span>
+      <label class="btn file">Upload an icon<input type="file" id="f-icon-file" accept="image/*"></label>
+      ${(window.__madoSeenIcons || {})[a.id] && (window.__madoSeenIcons || {})[a.id] !== a.icon ? '<button type="button" class="btn" id="f-icon-site">Use the app\u2019s own icon</button>' : ''}
+      ${a.icon ? '<button type="button" class="btn ghost" id="f-icon-clear">Remove</button>' : ''}
     </div>
     ${['live', 'preview', 'local'].map((k) => `
       <label class="field src-field" style="--c:var(--${k})"><span>${SOURCE_LABELS[k]}</span>
@@ -152,7 +158,14 @@ function drawForm(focusSource) {
   const bind = (id, fn) => box.querySelector(id).addEventListener('input', (e) => { fn(e.target); save(); changed(); });
   bind('#f-name', (t) => { a.name = t.value || 'Untitled'; drawListLabel(a); });
   bind('#f-color', (t) => { a.color = t.value; drawListLabel(a); });
-  bind('#f-icon', (t) => { a.icon = t.value.trim(); });
+  bind('#f-icon', (t) => { a.icon = t.value.trim(); drawListLabel(a); });
+  const setIcon = (v) => { a.icon = v; save(); changed(); drawList(); drawForm(); };
+  box.querySelector('#f-icon-file').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (f) setIcon(await squareIcon(f));
+  });
+  box.querySelector('#f-icon-site')?.addEventListener('click', () => setIcon(window.__madoSeenIcons[a.id]));
+  box.querySelector('#f-icon-clear')?.addEventListener('click', () => setIcon(''));
   for (const k of ['live', 'preview', 'local']) bind(`#f-${k}`, (t) => { a.sources[k] = normalize(t.value); });
   bind('#f-bps', (t) => { a.breakpoints = t.value.split(/[^\d]+/).map(Number).filter((n) => n > 0); });
   bind('#f-watch', (t) => { a.watch = t.value.trim(); });
@@ -188,6 +201,16 @@ function normalize(v) {
   if (!v) return '';
   if (!/^https?:\/\//i.test(v)) v = (/^(localhost|127\.|\[::1\])/i.test(v) ? 'http://' : 'https://') + v;
   return v;
+}
+
+// An uploaded icon is kept in this browser as a small square PNG (256 px), cropped to the center.
+async function squareIcon(file) {
+  const bmp = await createImageBitmap(file);
+  const side = Math.min(bmp.width, bmp.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 256, 256);
+  return c.toDataURL('image/png');
 }
 
 function toHex(c) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#4A4743'; }

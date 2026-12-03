@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Mado",
   "short_name": "Mado",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Lets Mado mirror your taps, check layouts, simulate devices and get Claude reviews of every screen, without changing your apps.",
   "icons": {
     "16": "icons/16.png",
@@ -52,7 +52,7 @@
       }
     ]
   },
-  "homepage_url": "https://brwilliams88.github.io/mado/",
+  "homepage_url": "https://mado.brwilliams.dev/",
   "background": {
     "service_worker": "background.js"
   }
