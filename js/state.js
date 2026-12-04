@@ -28,6 +28,8 @@ const DEFAULTS = {
   checkLevel: 'all',   // 'all' shows notes too; 'warn' shows only problems
   stage: 'dusk',       // stage background: 'dusk' | 'day' | 'grid'
   watch: true,
+  appMeta: {},         // what each app's page says about itself (status bar style, theme color), from the extension
+  macBar: 'tab-bm',    // Mac window: Chrome tab with bookmarks bar, Chrome tab, installed app, or full screen
   devicePrefs: {},     // shelf device -> { model, label, owner, custom: { w, h, dpr } }, set in Settings > Devices
   textures: true,      // the faint tatami, paper and wood textures
 };
@@ -161,7 +163,13 @@ function applyHash(s) {
 }
 
 // iphone17pro.p | ipadmini.l | duo.both.p.l | mac.1280x800
+// How the app is opened (iPhone and iPad): ~s Safari tab, ~a Home Screen app, ~t translucent. Missing: automatic.
+const MODE_CODE = { safari: 's', app: 'a', trans: 't' };
 export function encodeView(v) {
+  const base = encodeBase(v);
+  return v.m && MODE_CODE[v.m] ? `${base}~${MODE_CODE[v.m]}` : base;
+}
+function encodeBase(v) {
   const dev = DEVICES[v.d];
   if (dev.resizable) return `${v.d}.${v.w || dev.w}x${v.h || dev.h}`;
   if (dev.kind === 'fold') return `${v.d}.${v.fold || 'both'}.${v.o || 'p'}.${v.oi || 'l'}${v.fold === 'lab' ? `.${v.hinge ?? 180}` : ''}`;
@@ -169,6 +177,13 @@ export function encodeView(v) {
 }
 
 export function decodeView(str) {
+  const [main, code] = String(str).split('~');
+  const v = decodeBase(main);
+  const m = { s: 'safari', a: 'app', t: 'trans' }[code];
+  if (v && m) v.m = m;
+  return v;
+}
+function decodeBase(str) {
   const [d, a, b, c, e] = str.split('.');
   const dev = DEVICES[d];
   if (!dev) return null;

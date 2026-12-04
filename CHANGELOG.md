@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.4.0 · 2026-12-04 · True to the phone
+
+Measured against your real iPhone 17 Pro (iOS 27.2) and Mac on Dec 4.
+
+- Phones and iPads now open your app the way the real device does. Each screen's caption has a new button for how it's opened: Safari tab, Home Screen app, or Home Screen app with a translucent status bar.
+  - Safari tab: the page sits between the status bar and Safari's toolbar (402 × 714 on the 17 Pro), with the back button, address and tabs drawn at the bottom.
+  - Home Screen app: the page starts below the status bar (402 × 812), and the status bar is a flat strip of the app's theme color.
+  - Translucent: the page runs under the status bar and stops 62 points short of the bottom, like the real phone. The strip below shows the theme color, and the status line says so.
+- Automatic picks the right one from the app's own tags (apple-mobile-web-app-status-bar-style, capable, and the manifest). StoryTime and Kaimon open as Home Screen apps, Kai Breakout as translucent. "Three ways to open" in Sets shows one phone all three ways.
+- The app sees the same thing as on the phone: navigator.standalone and (display-mode: standalone) are true for Home Screen apps and false in Safari, and safe areas match each way of opening.
+- Checks only count the Dynamic Island where it's over the page, so a Home Screen app is no longer warned about the island.
+- The Dynamic Island, corner and status bar match the real 17 Pro: island 14 down and 125 × 36, corner radius 62, time and icons centered 32 down.
+- Mac windows have Chrome's real bars: tab strip, toolbar and bookmarks bar (121 points), drawn in the window. Window sizes has a new choice: Chrome tab with bookmarks bar (the default), Chrome tab, installed app, or Chrome full screen. A maximized MacBook Pro 14 window is now 1512 × 746 and reaches the Dock, which is 78 tall. The Studio Display's menu bar is 30.
+- Mado extension 0.6.0: reports how the app asks to be opened, pins standalone and display-mode, and says iOS 27.2. To update, replace the extension's files and choose Show > Reload the Mado extension.
+
 ## v1.3.0 · 2026-12-02 · App icons and closable cards
 
 - Mado picks up each app's own icon. With the extension (version 0.5.0), it reads the icon the app declares and uses it for any app that doesn't have one yet. That covers Apps Script apps like Mia, as long as the script sets a favicon.

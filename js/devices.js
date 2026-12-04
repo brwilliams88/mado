@@ -7,7 +7,7 @@
 export const DEVICES = {
   iphone17pro: {
     name: 'iPhone 17 Pro', short: 'iPhone', owner: 'Blair', kind: 'phone',
-    w: 402, h: 874, dpr: 3, ppi: 460, radius: 58, bezel: 11,
+    w: 402, h: 874, dpr: 3, ppi: 460, radius: 62, bezel: 11,
     safe: { p: { t: 62, r: 0, b: 34, l: 0 }, l: { t: 20, r: 62, b: 20, l: 62 } },
     island: true,
   },
@@ -34,10 +34,10 @@ export const DEVICES = {
     w: 1280, h: 800, dpr: 2, ppi: 254, resizable: true, minW: 320, minH: 400, maxW: 2560, maxH: 1300, frame: 'mac',
     presets: [
       { label: 'Small window', w: 1024, h: 700 },
-      { label: 'MacBook Pro 14, half screen', w: 756, h: 860 },
-      { label: 'MacBook Pro 14, full', w: 1512, h: 860 },
-      { label: 'Studio Display, half', w: 1280, h: 1300 },
-      { label: 'Studio Display, full', w: 2560, h: 1300 },
+      { label: 'MacBook Pro 14, half screen', w: 756, h: 746 },
+      { label: 'MacBook Pro 14, maximized', w: 1512, h: 746 },
+      { label: 'Studio Display, half', w: 1280, h: 1209 },
+      { label: 'Studio Display, maximized', w: 2560, h: 1209 },
     ],
   },
   // Not on the shelf by default; reachable from "More".
@@ -78,20 +78,47 @@ export const FRAMES = {
     deck: { pitch: 101, height: 150, rows: 'chromebook', color: '#2C2E32', key: '#17181B', legend: '#9EA2AA' },
   },
   macbook: {
-    label: 'MacBook Pro 14', display: { w: 1512, h: 982 }, menu: 37, top: 30, bottom: 66, bezel: { x: 22, t: 26, b: 42 }, lidR: 24, dispR: 12,
-    body: '#2D2E32', brand: 'MacBook Pro', chrome: 'mac', notch: { w: 190, h: 32 }, maxW: 1512, maxH: 860,
+    label: 'MacBook Pro 14', display: { w: 1512, h: 982 }, menu: 37, top: 121, bottom: 78, bezel: { x: 22, t: 26, b: 42 }, lidR: 24, dispR: 12,
+    body: '#2D2E32', brand: 'MacBook Pro', chrome: 'mac', notch: { w: 190, h: 32 }, maxW: 1512, maxH: 746,
     deck: { pitch: 92, height: 120, rows: 'mac', color: '#323337', key: '#111214', legend: '#8F939B' },
   },
   studio: {
-    label: 'Studio Display', display: { w: 2560, h: 1440 }, menu: 25, top: 30, bottom: 80, bezel: { x: 64, t: 64, b: 64 }, lidR: 30, dispR: 0,
-    body: '#C9CBCF', edge: true, chrome: 'mac', camera: true, maxW: 2560, maxH: 1300,
+    label: 'Studio Display', display: { w: 2560, h: 1440 }, menu: 30, top: 121, bottom: 80, bezel: { x: 64, t: 64, b: 64 }, lidR: 30, dispR: 0,
+    body: '#C9CBCF', edge: true, chrome: 'mac', camera: true, maxW: 2560, maxH: 1209,
     stand: { w: 520, h: 220 },
   },
 };
-export function frameOf(dev, s) {
+// The Mac window: what sits above the page. Measured on Blair's Mac (Dec 4 2026): Chrome's tab strip 41,
+// toolbar 47, bookmarks bar 33; an installed web app's title bar 38. Full screen keeps Chrome's bars, drops
+// the Dock, and on a notched MacBook the menu bar's height stays black.
+export const MAC_BARS = {
+  'tab-bm': { label: 'Chrome tab with bookmarks bar', h: 121, parts: [41, 47, 33] },
+  tab: { label: 'Chrome tab', h: 88, parts: [41, 47] },
+  app: { label: 'Installed app', h: 38, parts: [38] },
+  full: { label: 'Chrome full screen', h: 121, parts: [41, 47, 33], full: true },
+};
+export function macBars(F, bar = 'tab-bm') {
+  if (!F || F.chrome !== 'mac' || F.bar) return F;
+  const B = MAC_BARS[bar] || MAC_BARS['tab-bm'];
+  const menu = B.full ? (F.notch ? F.menu : 0) : F.menu;
+  const bottom = B.full ? 0 : F.bottom;
+  return { ...F, bar: MAC_BARS[bar] ? bar : 'tab-bm', bars: B, menu, top: B.h, bottom, maxW: F.display.w, maxH: F.display.h - menu - B.h - bottom };
+}
+// Window sizes for the Mac: the display minus the menu bar, the browser's bars and the Dock.
+export function macPresets(dev, bar) {
+  if (dev.frame !== 'mac') return dev.presets || [];
+  const one = (F, name) => {
+    const G = macBars(F, bar);
+    return [{ label: `${name}, ${MAC_BARS[G.bar].full ? 'full screen' : 'maximized'}`, w: G.maxW, h: G.maxH }, { label: `${name}, half`, w: Math.floor(G.maxW / 2), h: G.maxH }];
+  };
+  if (dev.macModel) return [...one(macFrame(dev.macModel), dev.macModel.name), { label: 'Small window', w: 1024, h: 700 }];
+  return [{ label: 'Small window', w: 1024, h: 700 }, ...one(FRAMES.macbook, 'MacBook Pro 14'), ...one(FRAMES.studio, 'Studio Display')];
+}
+export function frameOf(dev, s, bar) {
   if (dev.frame === 'mac') {
-    if (dev.macModel) return macFrame(dev.macModel);
-    return s.w <= FRAMES.macbook.maxW && s.h <= FRAMES.macbook.maxH ? FRAMES.macbook : FRAMES.studio;
+    if (dev.macModel) return macBars(macFrame(dev.macModel), bar);
+    const mb = macBars(FRAMES.macbook, bar);
+    return s.w <= mb.maxW && s.h <= mb.maxH ? mb : macBars(FRAMES.studio, bar);
   }
   return FRAMES[dev.frame] || null;
 }
@@ -104,7 +131,7 @@ const NOTCH_SAFE = (t) => ({ p: { t, r: 0, b: 34, l: 0 }, l: { t: 0, r: t, b: 21
 const TABLET_SAFE = { p: { t: 24, r: 0, b: 20, l: 0 }, l: { t: 24, r: 0, b: 20, l: 0 } };
 export const MODELS = {
   phone: [
-    { id: 'pro-6.3', name: 'iPhone 18 Pro', also: 'iPhone 17 Pro, iPhone 17, iPhone 16 Pro', w: 402, h: 874, dpr: 3, ppi: 460, radius: 58, bezel: 11, island: true, safe: ISLAND_SAFE(62) },
+    { id: 'pro-6.3', name: 'iPhone 18 Pro', also: 'iPhone 17 Pro, iPhone 17, iPhone 16 Pro', w: 402, h: 874, dpr: 3, ppi: 460, radius: 62, bezel: 11, island: true, safe: ISLAND_SAFE(62) },
     { id: 'pro-6.9', name: 'iPhone 18 Pro Max', also: 'iPhone 17 Pro Max, iPhone 16 Pro Max', w: 440, h: 956, dpr: 3, ppi: 460, radius: 62, bezel: 11, island: true, safe: ISLAND_SAFE(62) },
     { id: 'air', name: 'iPhone Air', also: '', w: 420, h: 912, dpr: 3, ppi: 460, radius: 60, bezel: 10, island: true, safe: { p: { t: 68, r: 0, b: 34, l: 0 }, l: { t: 20, r: 68, b: 29, l: 68 } } },
     { id: 'gen-6.1', name: 'iPhone 16', also: 'iPhone 15, iPhone 15 Pro, iPhone 14 Pro', w: 393, h: 852, dpr: 3, ppi: 460, radius: 55, bezel: 12, island: true, safe: ISLAND_SAFE(59) },
@@ -197,14 +224,66 @@ export const MORE = ['iphone17promax', 'iphoneair', 'iphone16e', 'iphonese', 'pi
 // Ready-made groups of views. "Family check" is the standard pass before shipping a UI change.
 export const SETS = [
   { id: 'family', label: 'Family check', hint: 'Your phone, Kai\'s iPad both ways, Aya\'s Duo, the Mac',
-    views: [{ d: 'iphone17pro', o: 'p' }, { d: 'ipadmini', o: 'p' }, { d: 'ipadmini', o: 'l' }, { d: 'duo', fold: 'both' }, { d: 'mac', w: 1280, h: 800 }] },
+    views: [{ d: 'iphone17pro', o: 'p' }, { d: 'ipadmini', o: 'p' }, { d: 'ipadmini', o: 'l' }, { d: 'duo', fold: 'both' }, { d: 'mac', w: 1280, h: 746 }] },
   { id: 'phones', label: 'Every phone', hint: 'Small to large, plus Android',
     views: [{ d: 'iphonese', o: 'p' }, { d: 'iphone16e', o: 'p' }, { d: 'iphone17pro', o: 'p' }, { d: 'iphone17promax', o: 'p' }, { d: 'pixel10', o: 'p' }, { d: 'duo', fold: 'cover' }] },
   { id: 'landscape', label: 'Sideways', hint: 'Everything in landscape',
     views: [{ d: 'iphone17pro', o: 'l' }, { d: 'ipadmini', o: 'l' }, { d: 'duo', fold: 'inner', o: 'l' }] },
+  { id: 'opened', label: 'Three ways to open', hint: 'Your phone as a Safari tab, a Home Screen app, and with a translucent status bar',
+    views: [{ d: 'iphone17pro', o: 'p', m: 'safari' }, { d: 'iphone17pro', o: 'p', m: 'app' }, { d: 'iphone17pro', o: 'p', m: 'trans' }] },
   { id: 'classroom', label: 'Classroom', hint: 'What Kai\'s classmates might use',
     views: [{ d: 'chromebook', w: 1366, h: 650 }, { d: 'ipadair11', o: 'l' }, { d: 'iphone16e', o: 'p' }] },
 ];
+
+// ---------- How the app is opened on an Apple phone or tablet ----------
+// A web app sits differently on a real iPhone depending on how it was opened. Measured on a real iPhone 17 Pro
+// (iOS 27.2, portrait, Dec 4 2026); every other model and landscape is worked out the same way from its
+// status bar height ("from specs").
+//   safari: a Safari tab. The page starts under the status bar and ends above Safari's toolbar zone. No safe areas.
+//   app:    added to the Home Screen, status bar style default or black (or no tag). The page starts under the
+//           status bar, which shows as a flat strip of the app's theme color. Safe area bottom only.
+//   trans:  added to the Home Screen with black-translucent. The page runs under the status bar but ends a
+//           status bar's height short of the bottom, leaving a dead strip there. Safe area top only.
+export const OPEN_MODES = {
+  safari: { label: 'Safari tab', short: 'Safari' },
+  app: { label: 'Home Screen app', short: 'Home Screen' },
+  trans: { label: 'Home Screen app, translucent status bar', short: 'Translucent' },
+};
+export const MEASURED = { iphone17pro: { model: 'pro-6.3', date: 'Dec 4, 2026', what: 'portrait' } };
+export function hasOpenModes(dev, s) {
+  if (!dev || dev.kind === 'desktop' || s.punch) return false; // Android has its own rules
+  return true;
+}
+export function pageOf(dev, s, mode) {
+  const W = s.w, H = s.h, sa = s.safe || { t: 0, r: 0, b: 0, l: 0 };
+  const full = { mode, y: 0, h: H, safe: sa, top: 0, bottom: 0, bottomKind: '', standalone: mode !== 'safari' };
+  if (!hasOpenModes(dev, s)) return { ...full, mode: 'app', standalone: false };
+  const phoneLike = dev.kind === 'phone' || s.which === 'cover';
+  // iPhones hide the status bar in landscape: keep the full-screen model there (from specs).
+  if (phoneLike && s.o === 'l') return { ...full, safe: mode === 'safari' ? { t: 0, r: sa.r, b: 0, l: sa.l } : sa };
+  const S = sa.t;                      // status bar height
+  const none = { t: 0, r: 0, b: 0, l: 0 };
+  if (mode === 'safari') {
+    if (phoneLike) {
+      const T = s.homeButton ? 44 : 98; // Safari's bottom toolbar zone (98 measured on the 17 Pro)
+      return { mode, y: S, h: H - S - T, safe: none, top: S, bottom: T, bottomKind: 'safari', standalone: false };
+    }
+    const T = S + 50;                   // iPad Safari keeps its toolbar at the top (from specs)
+    return { mode, y: T, h: H - T, safe: none, top: T, bottom: 0, bottomKind: '', topKind: 'safari', standalone: false };
+  }
+  if (mode === 'trans') {
+    return { mode, y: 0, h: H - S, safe: { t: S, r: sa.r, b: 0, l: sa.l }, top: 0, bottom: S, bottomKind: 'dead', standalone: true };
+  }
+  return { mode: 'app', y: S, h: H - S, safe: { t: 0, r: sa.r, b: sa.b, l: sa.l }, top: S, bottom: 0, bottomKind: '', standalone: true };
+}
+// The Dynamic Island: 125 × 36, its top edge 14 down on the 17 Pro (status bar 62). The same rule fits the
+// catalog: top = status bar - 48 (only the 62 case is measured).
+export function islandBox(s) {
+  if (!s.island) return null;
+  const S = (s.safe && s.o === 'p') ? s.safe.t : 62;
+  const top = Math.max(8, S - 48);
+  return s.o === 'l' ? { x: top, y: (s.h - 125) / 2, w: 36, h: 125 } : { x: (s.w - 125) / 2, y: top, w: 125, h: 36 };
+}
 
 // Which screens a view shows. Only the Duo can show two.
 export function screensOf(view) {

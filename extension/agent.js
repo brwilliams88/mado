@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = '0.5.0';
+  var VERSION = '0.6.0';
   var MADO_ORIGINS = ['https://brwilliams88.github.io', 'https://mado.brwilliams.dev'];
   function madoOrigin(o) { return MADO_ORIGINS.indexOf(o) >= 0 || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o); }
 
@@ -76,8 +76,8 @@
 
   // ---------- Device identity ----------
   var UA = {
-    ios: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
-    ipad: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15',
+    ios: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1',
+    ipad: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15',
     android: 'Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36',
   };
   function defineNav(prop, val) { try { Object.defineProperty(Navigator.prototype, prop, { get: function () { return val; }, configurable: true }); } catch (e) { /* locked */ } }
@@ -86,6 +86,10 @@
     if (os === 'ios') { defineNav('userAgent', UA.ios); defineNav('platform', 'iPhone'); defineNav('vendor', 'Apple Computer, Inc.'); defineNav('maxTouchPoints', 5); }
     else if (os === 'ipados') { defineNav('userAgent', UA.ipad); defineNav('platform', 'MacIntel'); defineNav('vendor', 'Apple Computer, Inc.'); defineNav('maxTouchPoints', 5); }
     else if (os === 'android') { defineNav('userAgent', UA.android); defineNav('platform', 'Linux armv81'); defineNav('maxTouchPoints', 5); }
+    // Safari's own flag: true when the app was opened from the Home Screen, false in a Safari tab.
+    if (os === 'ios' || os === 'ipados') {
+      try { Object.defineProperty(Navigator.prototype, 'standalone', { get: function () { return !!media.standalone; }, configurable: true }); } catch (e) { /* locked */ }
+    }
   }
 
   function applyDevice(dev) {
@@ -109,9 +113,9 @@
   // A frame can't change env(safe-area-inset-*), (pointer), (hover), (device-posture) or the viewport
   // segments, and Chrome's own overrides apply to the whole Mado window at once. So the agent rewrites
   // them per screen, inside the app's own stylesheets, and keeps the originals to re-apply on every change.
-  var media = { touch: false, posture: 'continuous', segs: null, segDir: '', safe: { t: 0, r: 0, b: 0, l: 0 } };
-  var FEATURE = /\(\s*(device-posture|horizontal-viewport-segments|vertical-viewport-segments|any-pointer|pointer|any-hover|hover)\s*(?::\s*([\w-]+))?\s*\)/g;
-  var HAS_FEATURE = /\(\s*(device-posture|horizontal-viewport-segments|vertical-viewport-segments|any-pointer|pointer|any-hover|hover)\b/;
+  var media = { touch: false, posture: 'continuous', segs: null, segDir: '', safe: { t: 0, r: 0, b: 0, l: 0 }, standalone: !!(cfg.dev && cfg.dev.standalone) };
+  var FEATURE = /\(\s*(device-posture|horizontal-viewport-segments|vertical-viewport-segments|any-pointer|pointer|any-hover|hover|display-mode)\s*(?::\s*([\w-]+))?\s*\)/g;
+  var HAS_FEATURE = /\(\s*(device-posture|horizontal-viewport-segments|vertical-viewport-segments|any-pointer|pointer|any-hover|hover|display-mode)\b/;
   var HAS_ENV = /env\(\s*(safe-area-inset|viewport-segment)/;
   function featureValue(name, v) {
     var hSegs = media.segs && media.segDir === 'h' ? media.segs.length : 1;
@@ -122,6 +126,8 @@
       case 'vertical-viewport-segments': return v ? +v === vSegs : true;
       case 'pointer': case 'any-pointer': return !v ? true : v === 'coarse' ? media.touch : v === 'fine' ? !media.touch : false;
       case 'hover': case 'any-hover': return !v ? !media.touch : v === 'hover' ? !media.touch : media.touch;
+      // A Home Screen app reports standalone; a Safari tab (or a computer browser tab) reports browser.
+      case 'display-mode': return !v ? true : v === (media.standalone ? 'standalone' : 'browser');
     }
     return null;
   }
@@ -282,6 +288,7 @@
     media.segs = dev.segments && dev.segments.length > 1 ? dev.segments : null;
     media.segDir = dev.segDir || '';
     media.safe = dev.safe || { t: 0, r: 0, b: 0, l: 0 };
+    media.standalone = !!dev.standalone;
     applyMedia();
     if (before !== media.posture) {
       var ev = new Event('change');
@@ -420,7 +427,10 @@
         if (touch && device && (isCtl || hasText)) {
           var s = device.safe || {};
           var under = '';
-          if (device.island && device.orientation === 'portrait' && r.top < 48 && r.right > W / 2 - 63 && r.left < W / 2 + 63) under = 'the Dynamic Island';
+          // The island only counts where it is over the page: in a Safari tab or a default Home Screen app
+          // the page starts below the status bar, so nothing in it can be under the island.
+          var ib = device.islandBox !== undefined ? device.islandBox : (device.island && device.orientation === 'portrait' ? { x: W / 2 - 63, y: 0, w: 126, h: 48 } : null);
+          if (ib && r.top < ib.y + ib.h && r.bottom > ib.y && r.right > ib.x && r.left < ib.x + ib.w) under = 'the Dynamic Island';
           else if (s.t && r.top < s.t - 4 && isCtl) under = 'the status bar';
           else if (s.b && r.bottom > H - s.b + 4 && isCtl) under = 'the home bar';
           else if (s.l && r.left < s.l - 4 && isCtl) under = 'the camera side of the screen';
@@ -786,6 +796,41 @@
     return best;
   }
   window.addEventListener('load', function () { var ic = bestIcon(); if (ic) send('icon', { icon: ic }); });
+
+  // What the page says about how it should look on an iPhone: its status bar style, whether it's set up as a
+  // Home Screen app, and its theme color. Mado uses this to open it the way the real phone would.
+  // Only the top page of the screen reports, and only these few public tags.
+  function metaContent(name) { var m = document.querySelector('meta[name="' + name + '"]'); return m ? (m.getAttribute('content') || '').trim() : ''; }
+  function pageMeta(cb) {
+    var out = {
+      style: metaContent('apple-mobile-web-app-status-bar-style').toLowerCase(),
+      capable: /^yes$/i.test(metaContent('apple-mobile-web-app-capable')) || /^yes$/i.test(metaContent('mobile-web-app-capable')),
+      theme: '', bg: '', display: '',
+    };
+    var themes = document.querySelectorAll('meta[name="theme-color"]');
+    for (var i = 0; i < themes.length; i++) {
+      var med = themes[i].getAttribute('media');
+      if (!med || window.matchMedia(med).matches) { out.theme = themes[i].getAttribute('content') || ''; break; }
+    }
+    try { var b = document.body && getComputedStyle(document.body).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b)) out.bg = b; } catch (e) { /* ignore */ }
+    if (!out.bg) try { var hb = getComputedStyle(docEl()).backgroundColor; if (hb && !/rgba\(0, 0, 0, 0\)|transparent/.test(hb)) out.bg = hb; } catch (e) { /* ignore */ }
+    var link = document.querySelector('link[rel="manifest"]');
+    if (!link || !link.href) return cb(out);
+    var done = false;
+    var t = setTimeout(function () { if (!done) { done = true; cb(out); } }, 2500);
+    fetch(link.href, { credentials: link.crossOrigin === 'use-credentials' ? 'include' : 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+      if (done) return;
+      done = true; clearTimeout(t);
+      if (m) {
+        out.display = String(m.display || '');
+        if (/^(standalone|fullscreen|minimal-ui)$/.test(out.display)) out.capable = true;
+        if (!out.theme && m.theme_color) out.theme = String(m.theme_color);
+        if (!out.bg && m.background_color) out.bg = String(m.background_color);
+      }
+      cb(out);
+    }).catch(function () { if (!done) { done = true; clearTimeout(t); cb(out); } });
+  }
+  window.addEventListener('load', function () { pageMeta(function (m) { send('meta', { meta: m }); }); });
   function ready() {
     lastUrl = location.href;
     send('ready', { url: location.href, title: document.title, agent: VERSION, seed: seed, icon: bestIcon() });

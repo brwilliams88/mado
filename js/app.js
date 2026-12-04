@@ -4,13 +4,13 @@
 // devices, so switching from iPhone to iPad resizes the running app the way rotating a real
 // device does. In Many mode every view keeps its own frame.
 
-import { DEVICES, SHELF, MORE, SETS, screensOf, screenOf, ptPerInch, foldState, HINGE_CLOSED , frameOf, applyDevicePrefs } from './devices.js';
+import { DEVICES, SHELF, MORE, SETS, screensOf, screenOf, ptPerInch, foldState, HINGE_CLOSED , frameOf, applyDevicePrefs, OPEN_MODES, MEASURED, hasOpenModes, pageOf, islandBox, MAC_BARS, macPresets } from './devices.js';
 import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathFrom, DISPLAYS, resetAll, withAccount, GOOGLE_HOST } from './state.js';
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '1.3.0';
-const EXT_WANT = '0.5.0';   // the extension version this Mado expects
+export const VERSION = '1.4.0';
+const EXT_WANT = '0.6.0';   // the extension version this Mado expects
 
 // The Mado extension announces itself before this module runs. Without it Mado is a viewer;
 // with it, every screen gets Mado's agent (Mirror, errors, phone identity) without the apps changing.
@@ -67,10 +67,50 @@ function shown() {
   return state.views.map((v) => ({ key: v.id, view: v }));
 }
 
+// ---------- How the app is opened (iPhone and iPad) ----------
+// What the app's page says about itself, reported by the extension: status bar style, whether it can run as a
+// Home Screen app, theme and background color. Kept per app and source, so the next load starts in the right place.
+function hostOf() { return (currentUrl() || '').replace(/^https?:\/\//, '').split('/')[0]; }
+function metaKey() {
+  if (state.adhoc) { try { return new URL(state.adhoc).origin; } catch { return state.adhoc; } }
+  return `${currentApp().id}:${currentSource()}`;
+}
+function appMeta() { return (state.appMeta || {})[metaKey()] || null; }
+function autoMode(meta = appMeta()) {
+  if (!meta) return 'app';
+  if (meta.capable) return meta.style === 'black-translucent' ? 'trans' : 'app';
+  return 'safari';
+}
+function openMode(view) { return view.m && OPEN_MODES[view.m] ? view.m : autoMode(); }
+function takeMeta(meta) {
+  if (!meta) return;
+  const key = metaKey();
+  const before = JSON.stringify((state.appMeta || {})[key] || null);
+  const clean = { style: meta.style || '', capable: !!meta.capable, theme: meta.theme || '', bg: meta.bg || '', display: meta.display || '' };
+  if (JSON.stringify(clean) === before) return;
+  (state.appMeta ||= {})[key] = clean;
+  save();
+  render({ animate: false });
+}
+// The strip colors: the theme color the app declares, else its background, else white (Safari's default).
+function stripColor(kind) {
+  const m = appMeta() || {};
+  if (kind === 'status' && m.style === 'black') return '#000';
+  return m.theme || m.bg || '#ffffff';
+}
+function isLight(c) {
+  const x = document.createElement('i');
+  x.style.color = c;
+  document.body.append(x);
+  const [r, g, b] = (getComputedStyle(x).color.match(/\d+(\.\d+)?/g) || [255, 255, 255]).map(Number);
+  x.remove();
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150;
+}
+
 function geometry(view, which) {
   const dev = DEVICES[view.d];
   const s = screenOf(view, which);
-  const F = frameOf(dev, screenOf(view, which));
+  const F = frameOf(dev, screenOf(view, which), state.macBar);
   if (F) {
     // The lid (or monitor) and display stay their real size; the window sits top-left under the menu bar.
     const lidW = F.display.w + 2 * F.bezel.x;
@@ -85,7 +125,8 @@ function geometry(view, which) {
   }
   const b = s.bezel ?? 12;
   const strip = s.strip || 0;
-  return { s, strip, devW: s.w + strip + 2 * b, devH: s.h + 2 * b, scrX: b, scrY: b, r: s.radius, outerR: s.radius + b };
+  const page = pageOf(dev, s, openMode(view));
+  return { s, strip, page, devW: s.w + strip + 2 * b, devH: s.h + 2 * b, scrX: b, scrY: b, r: s.radius, outerR: s.radius + b };
 }
 
 function zoomFor(view, which, fitScale) {
@@ -258,10 +299,16 @@ function frameName(slot, view) {
 function deviceInfo(view, slot) {
   const dev = DEVICES[view.d];
   const s = screenOf(view, slot.which);
+  const pg = dev.kind === 'desktop' ? null : pageOf(dev, s, openMode(view));
+  const ib = islandBox(s);
+  const ibPage = ib && pg ? { x: ib.x, y: ib.y - pg.y, w: ib.w, h: ib.h } : ib;
   const info = {
-    id: view.d, name: dev.name, kind: dev.kind, screen: slot.which || null, w: s.w, h: s.h, dpr: s.dpr || dev.dpr,
-    orientation: s.o === 'l' ? 'landscape' : 'portrait', safe: s.safe || { t: 0, r: 0, b: 0, l: 0 },
+    id: view.d, name: dev.name, kind: dev.kind, screen: slot.which || null, w: s.w, h: pg ? pg.h : s.h, dpr: s.dpr || dev.dpr,
+    orientation: s.o === 'l' ? 'landscape' : 'portrait', safe: (pg ? pg.safe : s.safe) || { t: 0, r: 0, b: 0, l: 0 },
     touch: dev.kind !== 'desktop', island: !!s.island, posture: 'continuous',
+    // Only the part of the island that is actually over the page counts for Checks.
+    islandBox: ibPage && s.o === 'p' && ibPage.y + ibPage.h > 0 ? ibPage : null,
+    mode: pg ? pg.mode : 'desktop', standalone: !!(pg && pg.standalone), pageTop: pg ? pg.y : 0,
   };
   // The Duo's inner screen has a crease down the middle; half-folded it becomes two segments.
   if (s.crease) {
@@ -315,6 +362,12 @@ function updateUnit(u, url) {
     slot.device.style.setProperty('--outer-r', `${g.outerR}px`);
     Object.assign(slot.screen.style, { left: `${g.scrX}px`, top: `${g.scrY}px`, width: `${g.s.w + (g.strip || 0)}px`, height: `${g.s.h}px` });
     slot.iframe.style.width = g.strip ? `${g.s.w}px` : '';
+    // The page sits where it really does on the device: below the status bar, above Safari's toolbar, or
+    // under the status bar with a dead strip at the bottom (see pageOf).
+    const pg = g.page;
+    Object.assign(slot.iframe.style, pg && (pg.y || pg.h !== g.s.h)
+      ? { top: `${pg.y}px`, height: `${pg.h}px`, bottom: 'auto' }
+      : { top: '', height: '', bottom: '' });
     slot.down.style.width = g.strip ? `${g.s.w}px` : '';
     drawShoji(slot, g.s);
     slot.screen.style.setProperty('--r', `${g.r}px`);
@@ -367,41 +420,67 @@ function drawOverlay(slot, view, g) {
     return;
   }
   slot.device.querySelector('.win-bar')?.remove();
-  const sa = s.safe;
+  const pg = g.page || { y: 0, h: s.h, safe: s.safe, top: 0, bottom: 0 };
+  const sa = pg.safe;
   const land = s.o === 'l';
   const parts = [];
   if (s.strip) {
     parts.push(`<div class="ctl-strip" style="right:0;top:0;bottom:0;width:${s.strip}px"><i></i><i></i><i></i></div>`);
   }
-  if (sa.t) parts.push(`<div class="safe-shade" style="left:0;right:0;top:0;height:${sa.t}px"></div>`);
-  if (sa.b) parts.push(`<div class="safe-shade" style="left:0;right:0;bottom:0;height:${sa.b}px"></div>`);
-  if (sa.l) parts.push(`<div class="safe-shade" style="left:0;top:${sa.t}px;bottom:${sa.b}px;width:${sa.l}px"></div>`);
-  if (sa.r) parts.push(`<div class="safe-shade" style="right:0;top:${sa.t}px;bottom:${sa.b}px;width:${sa.r}px"></div>`);
-  const isPhone = dev.kind === 'phone' || (dev.kind === 'fold' && s.which === 'cover');
-  if (s.island) {
-    parts.push(land
-      ? `<div class="island" style="left:11px;top:50%;translate:0 -50%;width:37px;height:125px"></div>`
-      : `<div class="island" style="top:11px;width:125px;height:37px"></div>`);
+  // What the system draws around the page: the status strip on top, Safari's toolbar zone or the dead strip
+  // at the bottom. Flat, in the app's theme color, the way the real phone shows them.
+  const statusBg = stripColor('status');
+  if (pg.top) {
+    parts.push(`<div class="sys-strip" style="left:0;right:0;top:0;height:${pg.top}px;background:${esc(statusBg)}"></div>`);
+    if (pg.topKind === 'safari') {
+      parts.push(`<div class="safari-top" style="top:${pg.top - 50}px;height:50px"><span class="sf-pill" style="left:${s.w * 0.3}px;width:${s.w * 0.4}px">${esc(hostOf())}</span></div>`);
+    }
   }
+  if (pg.bottom) {
+    const bg = stripColor('bottom');
+    parts.push(`<div class="sys-strip" style="left:0;right:0;bottom:0;height:${pg.bottom}px;background:${esc(bg)}"></div>`);
+    if (pg.bottomKind === 'safari') {
+      // Safari's floating controls (measured on the 17 Pro: y 792 to 840; address pill x 89 to 312)
+      const k = s.w / 402, y = s.h - pg.bottom + 16;
+      const light = isLight(bg);
+      parts.push(`<div class="safari-bar ${light ? '' : 'dark'}" style="top:${y}px">
+        <span class="sf-btn" style="left:${25 * k}px"><i class="sf-back"></i></span>
+        <span class="sf-pill" style="left:${89 * k}px;width:${223 * k}px">${esc(hostOf())}</span>
+        <span class="sf-btn" style="left:${329 * k}px"><i class="sf-tabs"></i></span></div>`);
+    }
+  }
+  const py = pg.y, ph = pg.h;
+  if (sa.t) parts.push(`<div class="safe-shade" style="left:0;right:0;top:${py}px;height:${sa.t}px"></div>`);
+  if (sa.b) parts.push(`<div class="safe-shade" style="left:0;right:0;top:${py + ph - sa.b}px;height:${sa.b}px"></div>`);
+  if (sa.l) parts.push(`<div class="safe-shade" style="left:0;top:${py + sa.t}px;height:${ph - sa.t - sa.b}px;width:${sa.l}px"></div>`);
+  if (sa.r) parts.push(`<div class="safe-shade" style="right:0;top:${py + sa.t}px;height:${ph - sa.t - sa.b}px;width:${sa.r}px"></div>`);
+  const isPhone = dev.kind === 'phone' || (dev.kind === 'fold' && s.which === 'cover');
+  const ib = islandBox(s);
+  if (ib) parts.push(`<div class="island" style="left:${ib.x}px;top:${ib.y}px;width:${ib.w}px;height:${ib.h}px;translate:none"></div>`);
   if (s.punch) parts.push(land ? `<div class="punch" style="left:14px;top:50%;translate:0 -50%"></div>` : `<div class="punch" style="top:14px"></div>`);
   if (s.crease) {
     parts.push(land
       ? `<div class="crease" style="top:0;bottom:0;left:50%;width:16px;translate:-50% 0"></div>`
       : `<div class="crease" style="left:0;right:0;top:50%;height:16px;translate:0 -50%;background:linear-gradient(180deg,transparent,rgba(0,0,0,.10),rgba(255,255,255,.18),rgba(0,0,0,.10),transparent)"></div>`);
   }
-  if (!s.homeButton && (sa.b || isPhone)) {
+  if (!s.homeButton && ((s.safe && s.safe.b) || isPhone)) {
     const w = isPhone ? (land ? 210 : 139) : 180;
     parts.push(`<div class="home-ind" style="bottom:8px;width:${w}px"></div>`);
   }
   // Status bar: phones only in portrait (iOS hides it in landscape); tablets and the open Duo always.
+  // On the 17 Pro the time and icons are centered 32 down, the time cluster around x 48 to 97 and the icons
+  // around x 288 to 354 (measured); other models follow the same rule from their status bar height.
+  const S = (s.safe && s.safe.t) || 0;
+  const onStrip = pg.top >= S && S > 0;
+  const ink = onStrip ? (isLight(statusBg) ? '#111' : '#fff') : ((appMeta() || {}).style === 'black-translucent' ? '#fff' : '#111');
   const bars = '<i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i>';
   const batt = '<i style="width:24px;height:11px;border-radius:3px;margin-left:3px"></i>';
-  if (isPhone && !land && sa.t >= 40) {
-    const earW = (s.w - 125) / 2;
-    parts.push(`<div class="status" style="height:${Math.min(sa.t, 54)}px;padding-top:${s.island ? 6 : 0}px">
-      <span style="width:${earW}px;text-align:center">9:41</span><span class="icons" style="width:${earW}px;justify-content:center">${bars}${batt}</span></div>`);
+  if (isPhone && !land && S >= 40) {
+    const cy = ib ? ib.y + ib.h / 2 : S / 2;
+    parts.push(`<div class="status abs" style="--ink:${ink};top:${cy - 10}px;height:20px">
+      <span style="left:${s.w * 0.18}px">9:41</span><span class="icons" style="left:${s.w * 0.8}px">${bars}${batt}</span></div>`);
   } else if (!isPhone) {
-    parts.push(`<div class="status" style="height:24px;padding:0 20px;font-size:13px"><span>9:41 Mon Nov 30</span><span class="icons">${bars}${batt}</span></div>`);
+    parts.push(`<div class="status" style="--ink:${ink};height:24px;padding:0 20px;font-size:13px"><span>9:41 Mon Nov 30</span><span class="icons">${bars}${batt}</span></div>`);
   }
   slot.overlay.innerHTML = parts.join('');
 }
@@ -482,7 +561,10 @@ function drawComputer(slot, g) {
   const dx = F.bezel.x, dy = F.bezel.t;
   const mac = F.chrome === 'mac';
 
-  const desk = mac
+  const full = !!(F.bars && F.bars.full);
+  const desk = mac && full
+    ? (F.menu ? `<div class="pc-menubar black" style="left:${dx}px;top:${dy}px;width:${d.w}px;height:${F.menu}px"></div>` : '')
+    : mac
     ? `<div class="pc-menubar" style="left:${dx}px;top:${dy}px;width:${d.w}px;height:${F.menu}px">
          <span class="pc-apple"></span><b>Chrome</b><span>File</span><span>Edit</span><span>View</span><span>History</span><span>Window</span>
          <span class="pc-right"><i></i><i></i>${time}</span></div>
@@ -491,9 +573,7 @@ function drawComputer(slot, g) {
     : `<div class="cb-shelf" style="left:${dx}px;top:${dy + d.h - F.bottom}px;width:${d.w}px;height:${F.bottom}px">
          <span class="cb-launcher"></span><span class="cb-apps"><i class="chrome"></i><i></i><i></i><i></i></span><span class="cb-tray">${time}<i></i><i></i></span></div>`;
 
-  const win = mac
-    ? `<div class="pc-win" style="left:${g.winX}px;top:${g.winY}px;width:${s.w}px;height:${s.h + F.top}px">
-         <div class="win-bar" style="height:${F.top}px"><span class="lights"><i></i><i></i><i></i></span><span class="win-title">${title}</span></div></div>`
+  const win = mac ? macWindow(F, g, s, title, host, full) 
     : `<div class="cb-win" style="left:${g.winX}px;top:${g.winY}px;width:${s.w}px;height:${s.h + F.top}px">
          <div class="cb-tabs" style="height:34px"><span class="cb-tab"><i></i>${title}</span><span class="cb-plus">+</span></div>
          <div class="cb-bar" style="height:${F.top - 34}px"><span class="cb-nav">←</span><span class="cb-nav">→</span><span class="cb-nav">⟳</span><span class="cb-omni">${esc(host)}</span></div></div>`;
@@ -518,6 +598,20 @@ function drawComputer(slot, g) {
   if (!el) { el = h('div', { class: 'cb', 'aria-hidden': 'true' }); slot.device.prepend(el); }
   el.innerHTML = html;
   slot.device.classList.add('cb-device');
+}
+
+// The Mac window's own bars, at their measured heights (see MAC_BARS).
+function macWindow(F, g, s, title, host, full) {
+  const B = F.bars || { parts: [F.top] };
+  const style = `left:${g.winX}px;top:${g.winY}px;width:${s.w}px;height:${s.h + F.top}px`;
+  if (F.bar === 'app') {
+    return `<div class="pc-win" style="${style}"><div class="win-bar" style="height:${F.top}px"><span class="lights"><i></i><i></i><i></i></span><span class="win-title">${title}</span></div></div>`;
+  }
+  const [tabs, bar, marks] = B.parts;
+  return `<div class="pc-win chrome${full ? ' full' : ''}" style="${style}">
+    <div class="ch-tabs" style="height:${tabs}px">${full ? '' : '<span class="lights"><i></i><i></i><i></i></span>'}<span class="ch-tab"><i></i><b>${title}</b></span><span class="ch-plus">+</span></div>
+    <div class="ch-bar" style="top:${tabs}px;height:${bar}px"><span class="ch-nav">\u2190</span><span class="ch-nav">\u2192</span><span class="ch-nav">\u21bb</span><span class="ch-omni">${esc(host)}</span><span class="ch-me"></span></div>
+    ${marks ? `<div class="ch-marks" style="top:${tabs + bar}px;height:${marks}px"><span></span><span></span><span></span><span></span></div>` : ''}</div>`;
 }
 
 function drawRuler(u, view, sc) {
@@ -636,6 +730,11 @@ function renderCaption(u) {
       seg.append(h('button', { role: 'radio', 'aria-checked': String((view.fold || 'both') === k), title: k === 'lab' ? 'One copy of the app on a Duo you can fold and unfold' : '', onclick: () => { if (k === 'lab' && view.fold !== 'lab') view.hinge = 180; view.fold = k; save(); render(); } }, label));
     }
     acts.append(seg);
+  }
+  if (hasOpenModes(dev, s)) {
+    const m = openMode(view);
+    acts.append(h('button', { class: 'mode-btn', title: 'How the app is opened on the device', onclick: (e) => modeMenu(u, e.currentTarget) },
+      `${view.m ? '' : 'Auto: '}${OPEN_MODES[m].short}`));
   }
   if (!dev.resizable) acts.append(h('button', { title: 'Rotate (R)', 'aria-label': 'Rotate', html: ICONS.rotate, onclick: () => rotateView(view) }));
   if (dev.resizable) acts.append(h('button', { title: 'Window sizes', 'aria-label': 'Window sizes', html: ICONS.size, onclick: (e) => sizeMenu(u, e.currentTarget) }));
@@ -1545,6 +1644,11 @@ function renderStatus(u) {
     u.status.innerHTML = `${esc(text)}   <span class="warn">Mado's agent didn't start in this screen.</span>`;
     return;
   }
+  const pg = geometry(u.view, u.slots[0].which).page;
+  if (pg && pg.bottomKind === 'dead' && !loading) {
+    u.status.innerHTML = `${esc(text)}   <span class="dead-note" title="On a real iPhone, a Home Screen app with a black-translucent status bar ends ${pg.bottom} points short of the bottom. The strip below the page shows the theme color. Known fix, untested: html { min-height: calc(100% + env(safe-area-inset-top)); }">Bottom ${pg.bottom} pt is outside the page</span>`;
+    return;
+  }
   u.status.textContent = text;
 }
 
@@ -1622,6 +1726,8 @@ function setMode(mode) {
   set({ mode });
   render();
 }
+
+function applySetViews(views) { applySet({ label: 'Three ways to open', views }); }
 
 function applySet(set_) {
   state.views = set_.views.map((v) => ({ ...newView(v.d), ...v, id: uid() }));
@@ -1969,21 +2075,64 @@ function viewMenu(anchor) {
   ], { align: 'center', above: true });
 }
 
+// How sure Mado is about this device's layout: measured on the real thing, or worked out from specs.
+function confidence(view, which) {
+  const M = MEASURED[view.d];
+  const model = (state.devicePrefs?.[view.d] || {}).model;
+  const s = screenOf(view, which);
+  if (M && (!model || model === M.model) && s.o === 'p') return `Measured on a real ${DEVICES[view.d].name}, ${M.date}`;
+  return 'From specs';
+}
+
+function modeMenu(u, anchor) {
+  const view = u.view;
+  const dev = DEVICES[view.d];
+  const auto = autoMode();
+  const meta = appMeta();
+  const why = !meta ? 'Install the extension to detect it' : meta.capable ? `The app asks for ${meta.style || 'the default'} status bar` : 'The app isn\u2019t set up for the Home Screen';
+  const measured = confidence(view);
+  openMenu(anchor, [
+    { head: 'How it\u2019s opened' },
+    { label: `Automatic: ${OPEN_MODES[auto].label}`, desc: why, on: !view.m, run: () => { delete view.m; save(); render(); } },
+    '-',
+    ...Object.entries(OPEN_MODES).map(([k, m]) => ({ label: m.label, desc: { safari: 'Page between the status bar and Safari\u2019s toolbar', app: 'Page starts below the status bar', trans: 'Page runs under the status bar and stops short of the bottom' }[k], on: view.m === k, run: () => { view.m = k; save(); render(); } })),
+    '-',
+    { label: 'Show all three side by side', run: () => applySetViews([{ d: view.d, o: 'p', m: 'safari' }, { d: view.d, o: 'p', m: 'app' }, { d: view.d, o: 'p', m: 'trans' }]) },
+    { head: measured },
+  ], { align: 'center', above: true });
+}
+
 function sizeMenu(u, anchor) {
   const view = u.view;
   const dev = DEVICES[view.d];
   const cur = screenOf(view);
   openMenu(anchor, [
     { head: 'Window size' },
-    ...dev.presets?.map((p) => ({ label: p.label, hint: `${p.w} × ${p.h}`, on: cur.w === p.w && cur.h === p.h, run: () => { view.w = p.w; view.h = p.h; save(); render(); } })) || [],
+    ...macPresets(dev, state.macBar).map((p) => ({ label: p.label, hint: `${p.w} × ${p.h}`, on: cur.w === p.w && cur.h === p.h, run: () => { view.w = p.w; view.h = p.h; save(); render(); } })) || [],
     ...((currentApp().breakpoints || []).length ? ['-', { head: 'Just under each breakpoint' }] : []),
     ...(currentApp().breakpoints || []).map((b) => ({ label: `${b - 1} wide`, hint: `${b - 1} × ${cur.h}`, run: () => { view.w = b - 1; save(); render(); } })),
+    ...(dev.frame === 'mac' ? ['-', { head: 'Window' }, ...Object.entries(MAC_BARS).map(([k, b]) => ({ label: b.label, hint: b.full ? 'no Dock' : `${b.h} pt of bars`, on: (state.macBar || 'tab-bm') === k, run: () => setMacBar(k) }))] : []),
     '-', { label: 'Type a size', run: () => {
       const v = prompt('Width × height', `${cur.w} x ${cur.h}`);
       const m = v && v.match(/(\d+)\D+(\d+)/);
       if (m) { view.w = Math.min(dev.maxW || 3840, Math.max(dev.minW, +m[1])); view.h = Math.min(dev.maxH || 2400, Math.max(dev.minH, +m[2])); save(); render(); }
     } },
   ], { align: 'center', above: true });
+}
+
+// Switching the window style keeps a maximized window maximized, and shrinks one that no longer fits.
+function setMacBar(k) {
+  const was = state.macBar || 'tab-bm';
+  for (const v of state.views) {
+    if (DEVICES[v.d]?.frame !== 'mac' || !v.w) continue;
+    const before = frameOf(DEVICES[v.d], { w: v.w, h: v.h }, was);
+    const after = frameOf(DEVICES[v.d], { w: v.w, h: v.h }, k);
+    if (v.h >= before.maxH || v.h > after.maxH) v.h = after.maxH;
+    v.w = Math.min(v.w, after.maxW);
+  }
+  state.macBar = k;
+  save();
+  render();
 }
 
 function errorMenu(u, anchor) {
@@ -2083,6 +2232,9 @@ window.addEventListener('message', (e) => {
   switch (d.type) {
     case 'icon':
       takeIcon(d.icon);
+      break;
+    case 'meta':
+      takeMeta(d.meta);
       break;
     case 'ready':
       noteSignIn(s, d.url);
@@ -2518,6 +2670,8 @@ function applyDevices() {
   document.documentElement.dataset.textures = state.textures === false ? 'off' : 'on';
   const mac = DEVICES.mac;
   for (const v of state.views) if (v.d === 'mac' && v.w) { v.w = Math.min(v.w, mac.maxW || v.w); v.h = Math.min(v.h, mac.maxH || v.h); }
+  // Before 1.4 the MacBook's maximized window was 860 tall (a 30 pt title bar). It is 746 with Chrome's real bars.
+  for (const v of state.views) if (v.d === 'mac' && v.w <= 1512 && v.h > 746 && v.h <= 860 && !mac.macModel) v.h = frameOf(mac, { w: v.w, h: 746 }, state.macBar).maxH;
 }
 window.addEventListener('mado:devices-changed', () => { applyDevices(); save(); render({ animate: true }); });
 window.addEventListener('mado:segs', () => requestAnimationFrame(() => slideSegs($('#apps-dialog'))));

@@ -875,3 +875,40 @@ body.shoot-clean .screen { border-radius: 0 !important; }
   position: absolute; left: 2%; top: 88%; width: 96%; height: 20%; transform-origin: 0 50%;
   background: radial-gradient(closest-side, rgba(0, 0, 0, .55), rgba(0, 0, 0, .25) 55%, transparent);
 }
+
+/* ---------- How the app is opened (1.4) ---------- */
+.sys-strip { position: absolute; pointer-events: none; }
+.status.abs { left: 0; right: 0; height: 20px; display: block; mix-blend-mode: normal; filter: none; color: var(--ink, #111); font: 600 17px/20px -apple-system, system-ui, sans-serif; pointer-events: none; }
+.status.abs > span { position: absolute; top: 0; translate: -50% 0; white-space: nowrap; }
+.status.abs .icons { display: flex; gap: 2px; align-items: flex-end; height: 20px; padding-bottom: 4px; box-sizing: border-box; }
+.status:not(.abs) { color: var(--ink, #111); mix-blend-mode: normal; filter: none; }
+.safari-bar { position: absolute; left: 0; right: 0; height: 48px; pointer-events: none; --glass: rgba(255, 255, 255, .78); --glass-ink: #1c1c1e; }
+.safari-bar.dark { --glass: rgba(58, 58, 62, .78); --glass-ink: #f2f2f7; }
+.safari-bar .sf-btn, .safari-bar .sf-pill, .safari-top .sf-pill { position: absolute; top: 0; height: 48px; border-radius: 24px; background: var(--glass); color: var(--glass-ink); box-shadow: 0 2px 10px rgba(0, 0, 0, .14), inset 0 0 0 .5px rgba(0, 0, 0, .12); backdrop-filter: blur(16px); }
+.safari-bar .sf-btn { width: 48px; display: grid; place-items: center; }
+.safari-bar .sf-pill, .safari-top .sf-pill { display: flex; align-items: center; justify-content: center; font: 500 15px/1 -apple-system, system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 14px; box-sizing: border-box; }
+.sf-back { width: 11px; height: 11px; border-left: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; rotate: 45deg; translate: 2px 0; display: block; }
+.sf-tabs { width: 16px; height: 16px; border: 2px solid currentColor; border-radius: 4px; display: block; box-shadow: 3px -3px 0 -1px var(--glass), 3px -3px 0 1px currentColor; }
+.safari-top { position: absolute; left: 0; right: 0; pointer-events: none; --glass: rgba(240, 240, 244, .9); --glass-ink: #1c1c1e; }
+.safari-top .sf-pill { top: 8px; height: 34px; border-radius: 12px; font-size: 13px; box-shadow: none; }
+.dead-note { color: var(--gold-soft); cursor: help; }
+.caption .acts .mode-btn { padding: 0 8px; font: 500 11px/1 var(--sans); white-space: nowrap; box-shadow: inset 0 0 0 1px var(--ink-2); }
+
+/* Chrome on the Mac: tab strip 41, toolbar 47, bookmarks bar 33 (measured) */
+.pc-win.chrome { background: #fff; overflow: hidden; }
+.pc-win.chrome > div { position: absolute; left: 0; right: 0; }
+.ch-tabs { top: 0; display: flex; align-items: flex-end; gap: 10px; padding: 0 10px 0 12px; background: #DFE3EA; }
+.ch-tabs .lights { display: flex; gap: 8px; align-self: center; margin-right: 8px; }
+.ch-tabs .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.ch-tabs .lights i:nth-child(1) { background: #FF5F57; } .ch-tabs .lights i:nth-child(2) { background: #FEBC2E; } .ch-tabs .lights i:nth-child(3) { background: #28C840; }
+.ch-tab { display: flex; align-items: center; gap: 8px; height: 33px; width: 240px; max-width: 40%; padding: 0 12px; background: #fff; border-radius: 10px 10px 0 0; font: 400 12px/1 system-ui, sans-serif; color: #1f1f1f; box-sizing: border-box; }
+.ch-tab i { width: 16px; height: 16px; border-radius: 4px; background: #8AB4F8; flex: none; }
+.ch-tab b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-plus { color: #444; font: 300 20px/33px system-ui; }
+.ch-bar { display: flex; align-items: center; gap: 6px; padding: 0 10px; background: #fff; }
+.ch-nav { width: 28px; text-align: center; color: #5f6368; font: 400 17px/1 system-ui; }
+.ch-omni { flex: 1; height: 34px; border-radius: 17px; background: #EEF1F5; display: flex; align-items: center; padding: 0 16px; font: 400 14px/1 system-ui; color: #1f1f1f; overflow: hidden; white-space: nowrap; }
+.ch-me { width: 26px; height: 26px; border-radius: 50%; background: #C7D2E1; margin-left: 6px; }
+.ch-marks { display: flex; align-items: center; gap: 14px; padding: 0 14px; background: #fff; border-bottom: 1px solid #E3E5E8; box-sizing: border-box; }
+.ch-marks span { width: 74px; height: 10px; border-radius: 5px; background: #E9ECF0; }
+.pc-menubar.black { background: #000; }
