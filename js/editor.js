@@ -2,7 +2,7 @@
 
 import { state, save } from './state.js';
 import { SOURCE_LABELS } from './apps.js';
-import { DEVICES, SHELF, modelList, modelNames } from './devices.js';
+import { DEVICES, SHELF, modelList, modelNames, parseMeasurements, measurementsList, setMeasurements, sizeKey, OPEN_MODES } from './devices.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -75,6 +75,7 @@ function drawDevices() {
     </div>`;
   }).join('');
   box.innerHTML = `${rows}
+    ${measureSection()}
     <div class="dev-room">
       <label class="check"><input type="checkbox" id="f-textures"${state.textures !== false ? ' checked' : ''}> Paper, tatami and wood textures</label>
       <button type="button" class="btn ghost" id="reset-devices">Back to the family's devices</button>
@@ -94,6 +95,55 @@ function drawDevices() {
   num('data-cw', 'w'); num('data-ch', 'h'); num('data-cd', 'dpr');
   $('#f-textures').addEventListener('change', (e) => { state.textures = e.target.checked; save(); devicesChanged(); });
   $('#reset-devices').addEventListener('click', () => { state.devicePrefs = {}; save(); devicesChanged(); drawDevices(); });
+  wireMeasure(box);
+}
+
+// ---------- Real measurements (measure.html → Paste a measurement) ----------
+const MODE_WORD = { safari: 'Safari', app: 'Home Screen', trans: 'Translucent' };
+function whoHas(key) {
+  return Object.keys(DEVICES).filter((k) => DEVICES[k].kind !== 'desktop' && DEVICES[k].w && sizeKey(DEVICES[k].w, DEVICES[k].h) === key).map((k) => DEVICES[k].name);
+}
+function niceDate(at) {
+  const d = new Date(`${at}T12:00:00`);
+  return isNaN(d) ? at : d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+}
+function measureSection() {
+  const list = measurementsList().map((m) => {
+    const [w, h] = m.key.split('x');
+    const rows = Object.keys(m.rows).sort().map((k) => { const [mode, o] = k.split('.'); return `${MODE_WORD[mode]} ${o === 'l' ? 'landscape' : 'portrait'}`; }).join(', ');
+    const who = whoHas(m.key);
+    return `<li><span><b>${w} × ${h}</b>${who.length ? ` ${esc(who.join(', '))}` : ''}</span>
+      <span class="dim">Measured on the real device, ${esc(niceDate(m.at))}${m.os ? `, ${esc(m.os)}` : ''}${m.builtIn ? ', built in' : ''}: ${esc(rows)}</span>
+      ${m.builtIn ? '' : `<button type="button" class="link-btn" data-unmeasure="${esc(m.key)}">Remove</button>`}</li>`;
+  }).join('');
+  return `<div class="measure-box">
+    <h3>Real measurements</h3>
+    <p class="dim">Everything else is worked out from specs. To measure a device, open <a href="measure.html" target="_blank" rel="noopener">mado.brwilliams.dev/measure.html</a> on it, try each way of opening, then tap Copy for Mado and paste here.</p>
+    <ul class="measure-list">${list}</ul>
+    <label class="field"><span>Paste a measurement</span><textarea id="f-measure" rows="3" placeholder="MADO1 {&quot;v&quot;:1, ...}"></textarea></label>
+    <div class="measure-act"><button type="button" class="btn" id="apply-measure">Apply</button><span id="measure-msg" class="dim" role="status"></span></div>
+  </div>`;
+}
+function wireMeasure(box) {
+  box.querySelectorAll('[data-unmeasure]').forEach((b) => b.addEventListener('click', () => {
+    delete state.measured[b.dataset.unmeasure];
+    setMeasurements(state.measured); save(); devicesChanged(); drawDevices();
+  }));
+  $('#apply-measure').addEventListener('click', () => {
+    const { found, sizes } = parseMeasurements($('#f-measure').value);
+    const msg = $('#measure-msg');
+    if (!found) { msg.textContent = 'No readings found. Copy them with the Copy for Mado button on the measure page.'; return; }
+    state.measured ||= {};
+    const notes = [];
+    for (const [key, m] of Object.entries(sizes)) {
+      const prev = state.measured[key];
+      state.measured[key] = { at: m.at, os: m.os, rows: { ...(prev?.rows || {}), ...m.rows } };
+      const who = whoHas(key);
+      notes.push(`${key.replace('x', ' × ')}: ${Object.keys(m.rows).length} way${Object.keys(m.rows).length > 1 ? 's' : ''}${who.length ? ` for ${who.join(', ')}` : ', no device in Mado has this size yet (set one up with Custom size)'}`);
+    }
+    setMeasurements(state.measured); save(); devicesChanged(); drawDevices();
+    $('#measure-msg').textContent = `Applied ${found} reading${found > 1 ? 's' : ''}. ${notes.join('. ')}.`;
+  });
 }
 
 function drawList() {

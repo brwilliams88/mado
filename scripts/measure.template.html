@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Measure this screen · Mado</title>
+<!-- Built by scripts/measure.py from scripts/measure.template.html. Edit the template, not this file. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="{{STYLE}}">
+<meta name="apple-mobile-web-app-title" content="{{SHORT}}">
+<meta name="theme-color" content="{{THEME}}">
+<link rel="manifest" href="{{MANIFEST}}">
+<link rel="icon" href="icons/mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-full-180.png">
+<style>
+  :root { color-scheme: dark; font: 15px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; --ink: #0E1534; --card: #141C3E; --line: #2A3A73; --text: #ECEEF7; --dim: #A9B1D3; --gold: #FFE2A0; --tick: rgba(255, 226, 160, .55); }
+  html, body { margin: 0; background: var(--ink); color: var(--text); -webkit-text-size-adjust: 100%; }
+  /* The rulers sit on all four edges of the page, ticks every 10 points, a number every 50. */
+  .ruler { position: fixed; z-index: 3; pointer-events: none; background-color: rgba(14, 21, 52, .82); }
+  .ruler.h { left: 0; right: 0; height: 22px; background-image: linear-gradient(90deg, var(--tick) 1px, transparent 1px), linear-gradient(90deg, var(--gold) 1px, transparent 1px); background-size: 10px 7px, 50px 13px; background-repeat: repeat-x; }
+  .ruler.top { top: 0; background-position: 0 0, 0 0; }
+  .ruler.bottom { bottom: 0; background-position: 0 100%, 0 100%; }
+  .ruler.v { top: 0; bottom: 0; width: 22px; background-image: linear-gradient(180deg, var(--tick) 1px, transparent 1px), linear-gradient(180deg, var(--gold) 1px, transparent 1px); background-size: 7px 10px, 13px 50px; background-repeat: repeat-y; }
+  .ruler.left { left: 0; background-position: 0 0, 0 0; }
+  .ruler.right { right: 0; background-position: 100% 0, 100% 0; }
+  .ruler b { position: absolute; font: 600 8px/1 ui-monospace, Menlo, monospace; color: var(--gold); }
+  .ruler.top b { top: 13px; translate: 2px 0; } .ruler.bottom b { bottom: 13px; translate: 2px 0; }
+  .ruler.left b { left: 13px; translate: 0 2px; writing-mode: vertical-rl; } .ruler.right b { right: 13px; translate: 0 2px; writing-mode: vertical-rl; }
+  /* The live readout stays pinned in the middle while you scroll. */
+  #pin { position: fixed; z-index: 2; left: 50%; top: 50%; translate: -50% -50%; width: min(330px, calc(100vw - 64px)); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; box-shadow: 0 20px 50px -20px #000; }
+  #pin .big { font-size: 34px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--gold); line-height: 1.05; }
+  #pin .big small { font-size: 13px; color: var(--dim); font-weight: 600; letter-spacing: 0; margin-left: 6px; }
+  #pin dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 10px 0 12px; font-variant-numeric: tabular-nums; font-size: 13px; }
+  #pin dt { color: var(--dim); } #pin dd { margin: 0; font-weight: 600; }
+  #pin .row { display: flex; gap: 8px; align-items: center; }
+  button { font: inherit; font-weight: 600; height: 40px; padding: 0 14px; border-radius: 11px; border: 0; background: #F2B035; color: #2B1E00; }
+  button.ghost { background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); }
+  #count { color: var(--dim); font-size: 12px; margin-left: auto; }
+  main { position: relative; z-index: 1; padding: calc(34px + env(safe-area-inset-top)) 36px 40px; }
+  main section { max-width: 52ch; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 6px; } h2 { font-size: 15px; margin: 22px 0 6px; }
+  p, li { color: var(--dim); } a { color: var(--gold); }
+  .installs { display: grid; gap: 8px; padding: 0; list-style: none; }
+  .installs a { display: block; padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); text-decoration: none; color: var(--text); }
+  .installs a span { display: block; color: var(--dim); font-size: 13px; }
+  .installs a[aria-current] { border-color: var(--gold); }
+  .scroll { height: 260vh; display: grid; align-content: space-between; color: var(--dim); text-align: center; padding: 40vh 0 10vh; }
+  #log { font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; color: var(--dim); max-height: 40vh; overflow: auto; }
+  .probe { position: fixed; left: -9999px; top: 0; width: 1px; visibility: hidden; pointer-events: none; }
+  #safe { position: fixed; inset: 0; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+</style>
+</head>
+<body>
+<div class="ruler h top" id="r-top"></div><div class="ruler h bottom" id="r-bottom"></div>
+<div class="ruler v left" id="r-left"></div><div class="ruler v right" id="r-right"></div>
+<div id="safe"></div>
+<div class="probe" id="p-svh" style="height:100svh"></div><div class="probe" id="p-lvh" style="height:100lvh"></div><div class="probe" id="p-dvh" style="height:100dvh"></div>
+
+<div id="pin" aria-live="polite">
+  <div class="big" id="size"></div>
+  <dl id="facts"></dl>
+  <div class="row"><button id="copy">Copy for Mado</button><button class="ghost" id="clear">Clear</button><span id="count"></span></div>
+</div>
+
+<main>
+  <section>
+    <h1>Measure this screen</h1>
+    <p>Open this on the real phone or iPad. Mado keeps every different reading on this device: rotate it, scroll down and back up, and try each way of opening. Then tap Copy for Mado and paste into Mado's Settings &gt; Devices &gt; Paste a measurement.</p>
+    <h2>Three ways to open</h2>
+    <p>Open each link in Safari, then Share &gt; Add to Home Screen. Each one is its own app, so all three can sit on the Home Screen. Readings stay in the app you take them in, so copy from each.</p>
+    <ul class="installs">
+      <li><a href="measure.html" data-style="default">Measure<span>Status bar style default: the page starts below the status bar</span></a></li>
+      <li><a href="measure-black.html" data-style="black">Measure B<span>Status bar style black</span></a></li>
+      <li><a href="measure-translucent.html" data-style="black-translucent">Measure T<span>Black-translucent: the page runs under the status bar</span></a></li>
+    </ul>
+  </section>
+  <div class="scroll"><span>Keep scrolling: Safari shrinks its toolbar, and the readout shows the new size.</span><span>Now scroll back to the top.</span></div>
+  <section>
+    <h2>Readings on this device</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const STYLE = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content;
+  const KEY = 'mado.measure.log';
+  const today = new Date().toISOString().slice(0, 10);
+  document.querySelector(`.installs a[data-style="${STYLE}"]`)?.setAttribute('aria-current', 'page');
+  let log = [];
+  try { log = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { log = []; }
+
+  function ticks(el, len, vertical) {
+    let html = '';
+    for (let i = 50; i < len; i += 50) html += `<b style="${vertical ? 'top' : 'left'}:${i}px">${i}</b>`;
+    el.innerHTML = html;
+  }
+  function ios() { const m = navigator.userAgent.match(/OS (\d+)_(\d+)/); return m ? `iOS ${m[1]}.${m[2]}` : ''; }
+  function reading() {
+    const cs = getComputedStyle($('#safe'));
+    const safe = { t: parseFloat(cs.paddingTop), r: parseFloat(cs.paddingRight), b: parseFloat(cs.paddingBottom), l: parseFloat(cs.paddingLeft) };
+    const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    const o = innerWidth > innerHeight ? 'l' : 'p';
+    const vv = window.visualViewport;
+    return {
+      v: 1, at: today, os: ios(), screen: { w: Math.min(screen.width, screen.height), h: Math.max(screen.width, screen.height) }, dpr: devicePixelRatio,
+      mode: !standalone ? 'safari' : STYLE === 'black-translucent' ? 'trans' : 'app', style: STYLE, standalone, o,
+      inner: { w: innerWidth, h: innerHeight }, vv: vv ? { w: Math.round(vv.width), h: Math.round(vv.height), top: Math.round(vv.offsetTop) } : null,
+      svh: $('#p-svh').offsetHeight, lvh: $('#p-lvh').offsetHeight, dvh: $('#p-dvh').offsetHeight, safe, scrolled: scrollY > 40,
+    };
+  }
+  function line(r) { return 'MADO1 ' + JSON.stringify(r); }
+  function same(a, b) { const k = (r) => JSON.stringify([r.mode, r.o, r.inner, r.safe, r.svh, r.lvh, r.dvh, r.screen]); return k(a) === k(b); }
+  function draw() {
+    const r = reading();
+    ticks($('#r-top'), innerWidth, false); ticks($('#r-bottom'), innerWidth, false);
+    ticks($('#r-left'), innerHeight, true); ticks($('#r-right'), innerHeight, true);
+    $('#size').innerHTML = `${r.inner.w} × ${r.inner.h}<small>${r.o === 'l' ? 'landscape' : 'portrait'}</small>`;
+    const facts = {
+      'Opened as': r.mode === 'safari' ? 'Safari tab' : r.mode === 'trans' ? 'Home Screen, translucent' : `Home Screen (${STYLE})`,
+      'Visual viewport': r.vv ? `${r.vv.w} × ${r.vv.h}${r.vv.top ? `, ${r.vv.top} down` : ''}` : 'n/a',
+      'svh / lvh / dvh': `${r.svh} / ${r.lvh} / ${r.dvh}`,
+      'Screen': `${r.screen.w} × ${r.screen.h} @${r.dpr}x`,
+      'Safe areas': `top ${r.safe.t}, right ${r.safe.r}, bottom ${r.safe.b}, left ${r.safe.l}`,
+      'Standalone': r.standalone ? 'yes' : 'no',
+      'System': r.os || navigator.platform,
+    };
+    $('#facts').innerHTML = Object.entries(facts).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    if (!log.some((x) => same(x, r))) {
+      log.push(r);
+      log = log.slice(-60);
+      try { localStorage.setItem(KEY, JSON.stringify(log)); } catch { /* private mode */ }
+    }
+    $('#count').textContent = `${log.length} reading${log.length === 1 ? '' : 's'}`;
+    $('#log').textContent = log.map(line).join('\n') || 'Nothing yet.';
+  }
+  let t;
+  const later = () => { clearTimeout(t); t = setTimeout(draw, 250); };
+  addEventListener('resize', later);
+  addEventListener('scroll', later, { passive: true });
+  addEventListener('orientationchange', () => setTimeout(draw, 400));
+  window.visualViewport?.addEventListener('resize', later);
+  draw();
+  $('#copy').addEventListener('click', async () => {
+    const text = log.map(line).join('\n');
+    try { await navigator.clipboard.writeText(text); $('#copy').textContent = 'Copied'; }
+    catch { const r = document.createRange(); r.selectNodeContents($('#log')); getSelection().removeAllRanges(); getSelection().addRange(r); $('#copy').textContent = 'Selected: copy it'; }
+    setTimeout(() => { $('#copy').textContent = 'Copy for Mado'; }, 1800);
+  });
+  $('#clear').addEventListener('click', () => { log = []; try { localStorage.removeItem(KEY); } catch {} draw(); });
+})();
+</script>
+</body>
+</html>

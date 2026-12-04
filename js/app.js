@@ -4,12 +4,12 @@
 // devices, so switching from iPhone to iPad resizes the running app the way rotating a real
 // device does. In Many mode every view keeps its own frame.
 
-import { DEVICES, SHELF, MORE, SETS, screensOf, screenOf, ptPerInch, foldState, HINGE_CLOSED , frameOf, applyDevicePrefs, OPEN_MODES, MEASURED, hasOpenModes, pageOf, islandBox, MAC_BARS, macPresets } from './devices.js';
+import { DEVICES, SHELF, MORE, SETS, screensOf, screenOf, ptPerInch, foldState, HINGE_CLOSED , frameOf, applyDevicePrefs, OPEN_MODES, setMeasurements, hasOpenModes, pageOf, islandBox, MAC_BARS, macPresets } from './devices.js';
 import { state, set, save, currentApp, currentSource, currentUrl, joinUrl, pathFrom, DISPLAYS, resetAll, withAccount, GOOGLE_HOST } from './state.js';
 import { SOURCE_LABELS } from './apps.js';
 import { openAppsEditor } from './editor.js';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 const EXT_WANT = '0.6.0';   // the extension version this Mado expects
 
 // The Mado extension announces itself before this module runs. Without it Mado is a viewer;
@@ -708,7 +708,11 @@ function renderCaption(u) {
   c.append(h('span', { class: 'name' }, dev.name));
   if (leads) c.append(h('span', { class: 'lead-word', title: 'Your taps here play on every screen' }, 'Leader'));
   if (dev.owner) c.append(h('span', { class: 'owner' }, `${dev.owner}'s`));
-  if (whiches.length === 1) c.append(h('span', { class: 'sub' }, `${s.w} × ${s.h}`));
+  if (whiches.length === 1) {
+    const conf = confidence(view, whiches[0]);
+    c.append(h('span', { class: 'sub', title: conf.text }, `${s.w} × ${s.h}`));
+    if (conf.measured) c.append(h('span', { class: 'measured-tag', title: conf.text }, 'Measured'));
+  }
 
   if (mirrorOn()) {
     if (leads) { /* shown by the dot and the word Leader */ }
@@ -2077,11 +2081,14 @@ function viewMenu(anchor) {
 
 // How sure Mado is about this device's layout: measured on the real thing, or worked out from specs.
 function confidence(view, which) {
-  const M = MEASURED[view.d];
-  const model = (state.devicePrefs?.[view.d] || {}).model;
+  const dev = DEVICES[view.d];
   const s = screenOf(view, which);
-  if (M && (!model || model === M.model) && s.o === 'p') return `Measured on a real ${DEVICES[view.d].name}, ${M.date}`;
-  return 'From specs';
+  if (dev.kind === 'desktop' || !hasOpenModes(dev, s)) return { measured: false, text: 'From specs' };
+  const pg = pageOf(dev, s, openMode(view));
+  if (!pg.measured) return { measured: false, text: 'From specs' };
+  const d = new Date(`${pg.measured.at}T12:00:00`);
+  const when = isNaN(d) ? pg.measured.at : d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  return { measured: true, text: `Measured on the real device, ${when}${pg.measured.os ? ` (${pg.measured.os})` : ''}` };
 }
 
 function modeMenu(u, anchor) {
@@ -2090,7 +2097,7 @@ function modeMenu(u, anchor) {
   const auto = autoMode();
   const meta = appMeta();
   const why = !meta ? 'Install the extension to detect it' : meta.capable ? `The app asks for ${meta.style || 'the default'} status bar` : 'The app isn\u2019t set up for the Home Screen';
-  const measured = confidence(view);
+  const measured = confidence(view).text;
   openMenu(anchor, [
     { head: 'How it\u2019s opened' },
     { label: `Automatic: ${OPEN_MODES[auto].label}`, desc: why, on: !view.m, run: () => { delete view.m; save(); render(); } },
@@ -2667,6 +2674,7 @@ window.addEventListener('mado:apps-changed', () => render());
 // Settings > Devices: re-apply the chosen models, keep Mac windows inside the chosen display, redraw.
 function applyDevices() {
   applyDevicePrefs(state.devicePrefs);
+  setMeasurements(state.measured);
   document.documentElement.dataset.textures = state.textures === false ? 'off' : 'on';
   const mac = DEVICES.mac;
   for (const v of state.views) if (v.d === 'mac' && v.w) { v.w = Math.min(v.w, mac.maxW || v.w); v.h = Math.min(v.h, mac.maxH || v.h); }

@@ -29,6 +29,7 @@ const DEFAULTS = {
   stage: 'dusk',       // stage background: 'dusk' | 'day' | 'grid'
   watch: true,
   appMeta: {},         // what each app's page says about itself (status bar style, theme color), from the extension
+  measured: {},        // real readings pasted from measure.html, by screen size (see devices.js measurementOf)
   macBar: 'tab-bm',    // Mac window: Chrome tab with bookmarks bar, Chrome tab, installed app, or full screen
   devicePrefs: {},     // shelf device -> { model, label, owner, custom: { w, h, dpr } }, set in Settings > Devices
   textures: true,      // the faint tatami, paper and wood textures

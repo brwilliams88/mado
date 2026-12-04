@@ -912,3 +912,18 @@ body.shoot-clean .screen { border-radius: 0 !important; }
 .ch-marks { display: flex; align-items: center; gap: 14px; padding: 0 14px; background: #fff; border-bottom: 1px solid #E3E5E8; box-sizing: border-box; }
 .ch-marks span { width: 74px; height: 10px; border-radius: 5px; background: #E9ECF0; }
 .pc-menubar.black { background: #000; }
+
+/* Real measurements (1.5) */
+.measure-box { padding: 16px 0 4px; border-top: 1px solid var(--ink-2); margin-top: 8px; }
+.measure-box h3 { font: 600 13px/1.3 var(--sans); margin: 0 0 4px; color: var(--text); }
+.measure-box .dim, .measure-list .dim { color: var(--text-3); font-size: 12px; }
+.measure-box p.dim { margin: 0 0 10px; max-width: 62ch; }
+.measure-box a { color: var(--gold-soft); }
+.measure-list { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.measure-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 13px; color: var(--text-2); }
+.measure-list li .dim { grid-column: 1; }
+.measure-list .link-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; background: none; border: 0; color: var(--text-3); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.measure-box .field textarea { height: 64px; font: 11px/1.4 ui-monospace, Menlo, monospace; }
+.measure-act { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.measure-act .dim { color: var(--text-3); font-size: 12px; }
+.caption .measured-tag { font: 500 10px/1 var(--sans); color: var(--text-3); padding: 3px 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--ink-2); }

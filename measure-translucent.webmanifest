@@ -1,0 +1,22 @@
+{
+  "id": "./measure-translucent.html",
+  "name": "Mado Measure T",
+  "short_name": "Measure T",
+  "start_url": "./measure-translucent.html",
+  "scope": "./measure-translucent.html",
+  "display": "standalone",
+  "background_color": "#0E1534",
+  "theme_color": "#151D3E",
+  "icons": [
+    {
+      "src": "icons/icon-full-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-full-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.0 · 2026-12-04 · Measure and calibrate
+
+- A new measure page for real devices (mado.brwilliams.dev/measure.html). It pins a live readout in the middle: page size, visual viewport, svh / lvh / dvh, screen size and scale, safe areas, standalone, orientation and status bar style. Rulers run along all four edges with a tick every 10 points, and a long scroll lets Safari shrink its toolbar.
+- The page keeps every different reading on the device, so you can rotate, scroll and open it different ways, then tap Copy for Mado once.
+- Three versions to add to the Home Screen, one for each status bar style: Measure (default), Measure B (black) and Measure T (black-translucent). Each installs as its own app.
+- Settings > Devices has Real measurements and Paste a measurement. Pasted readings set the page size and safe areas for that screen size, way of opening and orientation. For Safari, Mado keeps the reading with the toolbar at rest.
+- Every phone and iPad says how sure Mado is: "Measured" next to the size when a real reading covers that way of opening and orientation, and the same line, with the date, in the how-it's-opened menu. Everything else says "From specs". Built in: your iPhone 17 Pro in portrait, measured Dec 4.
+
 ## v1.4.0 · 2026-12-04 · True to the phone
 
 Measured against your real iPhone 17 Pro (iOS 27.2) and Mac on Dec 4.

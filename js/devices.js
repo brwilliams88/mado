@@ -249,12 +249,78 @@ export const OPEN_MODES = {
   app: { label: 'Home Screen app', short: 'Home Screen' },
   trans: { label: 'Home Screen app, translucent status bar', short: 'Translucent' },
 };
-export const MEASURED = { iphone17pro: { model: 'pro-6.3', date: 'Dec 4, 2026', what: 'portrait' } };
+// Real measurements, by screen size. Built in: Blair's iPhone 17 Pro, portrait, Dec 4 2026 (iOS 27.2).
+// More come from measure.html through Settings > Devices > Paste a measurement. Each row is the page's inner
+// size and safe areas for one way of opening in one orientation.
+const BUILT_IN = {
+  '402x874': { at: '2026-12-04', os: 'iOS 27.2', rows: {
+    'safari.p': { inner: { w: 402, h: 714 }, safe: { t: 0, r: 0, b: 0, l: 0 } },
+    'app.p': { inner: { w: 402, h: 812 }, safe: { t: 0, r: 0, b: 34, l: 0 } },
+    'trans.p': { inner: { w: 402, h: 812 }, safe: { t: 62, r: 0, b: 0, l: 0 } },
+  } },
+};
+let pasted = {};
+export function setMeasurements(m) { pasted = m || {}; }
+export function sizeKey(w, h) { return `${Math.min(w, h)}x${Math.max(w, h)}`; }
+// The measurement for this screen, way of opening and orientation, if there is one.
+export function measurementOf(s, mode) {
+  const key = sizeKey(s.w, s.h);
+  for (const src of [pasted[key], BUILT_IN[key]]) {
+    const row = src && src.rows && src.rows[`${mode}.${s.o}`];
+    if (row) return { ...row, at: src.at, os: src.os, builtIn: src === BUILT_IN[key] };
+  }
+  return null;
+}
+export function measurementsList() {
+  const out = [];
+  for (const [key, m] of Object.entries(pasted)) out.push({ key, ...m, builtIn: false });
+  for (const [key, m] of Object.entries(BUILT_IN)) if (!pasted[key]) out.push({ key, ...m, builtIn: true });
+  return out;
+}
+// Turns lines copied from measure.html into measurements by screen size. Keeps the toolbar-at-rest reading
+// for Safari (the smallest page), and the first full reading for each Home Screen way.
+export function parseMeasurements(text) {
+  const out = {};
+  let n = 0;
+  for (const raw of String(text).split(/\n|(?=MADO1 )/)) {
+    const m = raw.trim().match(/^MADO1 (\{.*\})$/);
+    if (!m) continue;
+    let r;
+    try { r = JSON.parse(m[1]); } catch { continue; }
+    if (!r.screen || !r.inner || !r.safe || !OPEN_MODES[r.mode] || !/^[pl]$/.test(r.o)) continue;
+    n++;
+    const key = sizeKey(r.screen.w, r.screen.h);
+    const box = (out[key] ||= { at: r.at, os: r.os || '', rows: {} });
+    if (r.at > box.at) box.at = r.at;
+    const k = `${r.mode}.${r.o}`;
+    const cur = box.rows[k];
+    const row = { inner: { w: +r.inner.w, h: +r.inner.h }, safe: { t: +r.safe.t || 0, r: +r.safe.r || 0, b: +r.safe.b || 0, l: +r.safe.l || 0 } };
+    if (!cur || (r.mode === 'safari' && row.inner.h < cur.inner.h) || (r.mode !== 'safari' && row.inner.h > cur.inner.h)) box.rows[k] = row;
+  }
+  return { found: n, sizes: out };
+}
 export function hasOpenModes(dev, s) {
   if (!dev || dev.kind === 'desktop' || s.punch) return false; // Android has its own rules
   return true;
 }
 export function pageOf(dev, s, mode) {
+  const page = specPage(dev, s, mode);
+  const m = hasOpenModes(dev, s) && measurementOf(s, page.mode);
+  if (!m || m.inner.h > s.h) return { ...page, measured: null };
+  // A real reading: the page's height and safe areas come from the device. Where it sits follows the way it's
+  // opened: a translucent app starts at the top, the others end where the spec puts their bottom edge.
+  const h = m.inner.h;
+  const measured = { at: m.at, os: m.os, builtIn: m.builtIn };
+  if (page.mode === 'trans' || s.o === 'l') {
+    return { ...page, y: 0, h, safe: m.safe, top: 0, bottom: s.h - h, bottomKind: s.h - h ? (page.mode === 'safari' ? 'safari' : 'dead') : '', measured };
+  }
+  if (page.mode === 'safari' && page.bottomKind === 'safari') {
+    const top = page.top;
+    return { ...page, y: top, h, safe: m.safe, top, bottom: Math.max(0, s.h - top - h), measured };
+  }
+  return { ...page, y: s.h - h, h, safe: m.safe, top: s.h - h, measured };
+}
+function specPage(dev, s, mode) {
   const W = s.w, H = s.h, sa = s.safe || { t: 0, r: 0, b: 0, l: 0 };
   const full = { mode, y: 0, h: H, safe: sa, top: 0, bottom: 0, bottomKind: '', standalone: mode !== 'safari' };
   if (!hasOpenModes(dev, s)) return { ...full, mode: 'app', standalone: false };
